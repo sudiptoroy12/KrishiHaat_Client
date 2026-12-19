@@ -11,18 +11,23 @@ type ButtonVariant =
   | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
-/* All colors come from the centralized theme tokens (globals.css). */
+/* All colors come from the centralized theme tokens (globals.css).
+   Filled light-mode buttons use --primary-hover (#64734B): white on the
+   mid-tone olive #75845B is only 4.03:1 (approved a11y decision). */
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-primary-foreground hover:opacity-90 focus-visible:ring-primary",
+    "bg-primary-hover text-primary-foreground hover:opacity-90 focus-visible:ring-primary " +
+    "dark:bg-primary dark:text-primary-foreground",
   secondary:
-    "bg-secondary text-secondary-foreground hover:opacity-90 focus-visible:ring-secondary",
+    "bg-secondary text-secondary-foreground hover:opacity-90 focus-visible:ring-primary " +
+    "dark:bg-primary/15 dark:text-primary-ink",
   accent:
     "bg-accent text-accent-foreground hover:opacity-90 focus-visible:ring-accent",
   outline:
-    "border border-primary text-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-primary",
+    "border border-primary text-primary-ink hover:bg-primary-hover hover:text-primary-foreground " +
+    "dark:hover:bg-primary focus-visible:ring-primary",
   ghost: "text-heading hover:bg-muted focus-visible:ring-primary",
-  /* For use on --secondary (dark green) bands: uses the band's own
+  /* For use on pistachio (--secondary/--primary) bands: uses the band's own
      foreground token so contrast holds in both themes. */
   contrast:
     "border border-secondary-foreground/40 text-secondary-foreground hover:bg-secondary-foreground/10 focus-visible:ring-secondary-foreground",
