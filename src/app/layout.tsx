@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
@@ -23,11 +23,21 @@ const fraunces = Fraunces({
 
 export const metadata: Metadata = {
   title: {
-    default: "KrishiHaat — Farm-to-Home Harvest Pre-Order Platform",
+    default: "KrishiHaat - Farm-to-Home Harvest Pre-Order Platform",
     template: "%s | KrishiHaat",
   },
   description:
-    "Pre-order this season's harvest straight from verified farmer groups — fresh Bangladeshi produce, fair prices, no middlemen.",
+    "Pre-order this season's harvest straight from verified farmer groups - fresh Bangladeshi produce, fair prices, no middlemen.",
+  /* Branded tab/home-screen icon (public/icon.svg matches the navbar mark). */
+  icons: { icon: "/icon.svg" },
+};
+
+/* Mobile browser chrome follows the active theme (light/dark tokens). */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f8f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#101c18" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
