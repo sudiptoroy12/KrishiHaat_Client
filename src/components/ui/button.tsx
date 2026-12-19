@@ -1,18 +1,20 @@
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
+/* All colors come from the centralized theme tokens (globals.css). */
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-green-700 text-white hover:bg-green-800 focus-visible:ring-green-600",
+    "bg-primary text-primary-foreground hover:opacity-90 focus-visible:ring-primary",
   secondary:
-    "bg-amber-500 text-white hover:bg-amber-600 focus-visible:ring-amber-500",
+    "bg-secondary text-secondary-foreground hover:opacity-90 focus-visible:ring-secondary",
   outline:
-    "border border-green-700 text-green-700 hover:bg-green-50 focus-visible:ring-green-600",
-  ghost:
-    "text-green-800 hover:bg-green-100 focus-visible:ring-green-600",
-  danger: "bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500",
+    "border border-primary text-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-primary",
+  ghost: "text-heading hover:bg-muted focus-visible:ring-primary",
+  danger:
+    "bg-danger text-danger-foreground hover:opacity-90 focus-visible:ring-danger",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -21,31 +23,63 @@ const sizeClasses: Record<ButtonSize, string> = {
   lg: "h-12 px-6 text-base",
 };
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+const baseClasses =
+  "inline-flex items-center justify-center gap-2 rounded-lg font-semibold " +
+  "transition-[opacity,background-color,color,border-color] duration-200 " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
+  "disabled:pointer-events-none disabled:opacity-50";
+
+interface ButtonOwnProps {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  className?: string;
+  children?: React.ReactNode;
 }
 
-/** The single button style used across the site (consistent look everywhere). */
+/** Renders a real <button>. */
+type NativeButtonProps = ButtonOwnProps &
+  Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, keyof ButtonOwnProps>;
+
+/** Renders a client-side <Link> with identical styling. */
+type LinkButtonProps = ButtonOwnProps & {
+  href: string;
+};
+
+type ButtonProps = NativeButtonProps | LinkButtonProps;
+
+/**
+ * The single button style used across the site (consistent look everywhere).
+ * Pass `href` to get a link that looks and behaves like a button.
+ */
 export function Button({
   variant = "primary",
   size = "md",
   className,
-  type = "button",
+  children,
   ...props
 }: ButtonProps) {
+  const classes = cn(
+    baseClasses,
+    variantClasses[variant],
+    sizeClasses[size],
+    className
+  );
+
+  if ("href" in props && props.href !== undefined) {
+    const { href, ...linkProps } = props as LinkButtonProps;
+    return (
+      <Link href={href} className={classes} {...linkProps}>
+        {children}
+      </Link>
+    );
+  }
+
+  const { type = "button", ...buttonProps } =
+    props as Omit<NativeButtonProps, "href">;
+
   return (
-    <button
-      type={type}
-      className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-        "disabled:pointer-events-none disabled:opacity-50",
-        variantClasses[variant],
-        sizeClasses[size],
-        className
-      )}
-      {...props}
-    />
+    <button type={type} className={classes} {...buttonProps}>
+      {children}
+    </button>
   );
 }

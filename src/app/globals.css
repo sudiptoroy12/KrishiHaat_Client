@@ -1,26 +1,132 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   KrishiHaat Design Tokens
+   Centralized light/dark theme. Components must use these variables (via the
+   Tailwind utilities they map to) — never hardcode colors in components.
+   ========================================================================== */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* ---- Light theme (exact design-system palette) ---- */
+  --background: #f7f8f2; /* page background */
+  --surface: #ffffff; /* cards, dialogs, inputs */
+  --primary: #176b50; /* primary actions, links */
+  --secondary: #0e4938; /* headings, strong brand */
+  --accent: #d9a441; /* highlights, badges */
+  --text: #26352e; /* body text */
+  --border: #e2e8df; /* borders, dividers */
+
+  /* ---- Derived tokens (contrast-safe pairings) ---- */
+  --primary-foreground: #ffffff; /* text on --primary */
+  --secondary-foreground: #ffffff; /* text on --secondary */
+  --accent-foreground: #26352e; /* text on --accent */
+  --danger: #b42318; /* destructive actions */
+  --danger-foreground: #ffffff; /* text on --danger */
+  --muted: #eef1e9; /* subtle fills (table stripes, chips) */
+  --muted-foreground: #5b6b62; /* secondary text */
+  /* Headings: dark green in light mode. In dark mode --secondary (#2B4538)
+     is a panel tone (1.67:1 as text) — headings fall back to --text. */
+  --heading: #0e4938;
+
+  color-scheme: light;
 }
 
+.dark {
+  /* ---- Dark theme (exact design-system palette) ---- */
+  --background: #101c18;
+  --surface: #192923;
+  --primary: #65c99a;
+  --secondary: #2b4538;
+  --accent: #e2b65d;
+  --text: #edf4ef;
+  --border: #304238;
+
+  /* ---- Derived tokens (contrast-safe pairings) ---- */
+  --primary-foreground: #101c18; /* dark text on light-green primary */
+  --secondary-foreground: #edf4ef;
+  --accent-foreground: #101c18;
+  --danger: #ff6b5e;
+  --danger-foreground: #101c18;
+  --muted: #21322b;
+  --muted-foreground: #a7b8ae;
+  /* Headings use the light text token here — --secondary is a panel tone. */
+  --heading: #edf4ef;
+
+  color-scheme: dark;
+}
+
+/* Tailwind v4: class-based dark mode (driven by the ThemeProvider). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Map tokens → Tailwind utilities:
+   bg-background, bg-surface, bg-primary, text-foreground, border-border, ... */
 @theme inline {
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+  --color-foreground: var(--text);
+  --color-border: var(--border);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-heading: var(--heading);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Base styles */
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--background);
+  color: var(--text);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI",
+    sans-serif;
+}
+
+::selection {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* Focus ring visible in both themes (accessibility). */
+:focus-visible {
+  outline-color: var(--primary);
+}
+
+/* --------------------------------------------------------------------------
+   Smooth but subtle theme transitions.
+   The class is added only while the user switches themes (see ThemeProvider)
+   so page load never animates, and removed shortly after the switch ends.
+   -------------------------------------------------------------------------- */
+.theme-transition,
+.theme-transition *,
+.theme-transition *::before,
+.theme-transition *::after {
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.18s ease,
+    fill 0.18s ease,
+    stroke 0.18s ease,
+    box-shadow 0.25s ease !important;
+  transition-delay: 0s !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-transition,
+  .theme-transition *,
+  .theme-transition *::before,
+  .theme-transition *::after {
+    transition: none !important;
+  }
 }
