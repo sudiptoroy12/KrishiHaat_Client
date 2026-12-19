@@ -6,11 +6,21 @@ import { SmartImage } from "@/components/ui/smart-image";
 import { BatchCard } from "@/components/batches/batch-card";
 import { OrderPanel } from "@/components/batches/order-panel";
 import { Reveal } from "@/components/motion/reveal";
-import { getBatchById, getBatches } from "@/lib/data/batches";
+import { getAllBatchIds, getBatchById, getBatches } from "@/lib/data/batches";
 import { formatDate, isSoldOut, soldPercent } from "@/lib/format";
 
 interface Params {
   params: Promise<{ id: string }>;
+}
+
+/**
+ * Prerender every mock batch at build time so each page ships its own
+ * title/meta description inside the static HTML head (request-time
+ * metadata streams after </head>, which SEO audits and some crawlers
+ * never see). Unknown ids still 404 via src/proxy.ts.
+ */
+export async function generateStaticParams() {
+  return getAllBatchIds().map((id) => ({ id }));
 }
 
 export async function generateMetadata({ params }: Params) {

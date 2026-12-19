@@ -315,3 +315,12 @@ export async function getBatchById(id: string): Promise<Batch | null> {
 export function batchExists(id: string): boolean {
   return MOCK_BATCHES.some((b) => b._id === id);
 }
+
+/**
+ * Every batch id, for generateStaticParams — prerendering the mock detail
+ * pages at build puts their title/meta description into the static shell
+ * (streamed metadata lands after </head>, which crawlers/Lighthouse miss).
+ */
+export function getAllBatchIds(): string[] {
+  return MOCK_BATCHES.map((b) => b._id);
+}
