@@ -35,8 +35,8 @@ export const metadata: Metadata = {
 /* Mobile browser chrome follows the active theme (light/dark tokens). */
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f8f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#101c18" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f5ed" },
+    { media: "(prefers-color-scheme: dark)", color: "#211f1a" },
   ],
 };
 

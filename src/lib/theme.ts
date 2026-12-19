@@ -27,11 +27,12 @@ export const seriesPalette = [
   "var(--muted-foreground)",
 ] as const;
 
-/** Semantic status colors for badges/dots. */
+/** Semantic status colors for badges/dots (spec §4 — never brand colors). */
 export const statusColors = {
-  success: "var(--primary)",
-  warning: "var(--accent)",
+  success: "var(--success)",
+  warning: "var(--warning)",
   danger: "var(--danger)",
+  info: "var(--info)",
   neutral: "var(--muted-foreground)",
 } as const;
 
