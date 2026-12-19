@@ -25,17 +25,12 @@ export default function HomePage() {
             Farm-to-Home Harvest Pre-Order
           </p>
           <h1 className="mt-4 text-4xl font-bold tracking-tight text-heading sm:text-5xl">
-            KrishiHaat
+            The harvest starts
+            <span className="text-primary"> before</span> it is picked.
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-            Pre-order this season&apos;s harvest straight from the farmer —
-            mangoes, lychees, aromatic rice, honey and more. Fresh from the
-            source, at a fair price, with no middlemen.
-          </p>
-
-          <p className="mt-10 rounded-lg border border-dashed border-border bg-surface px-4 py-3 text-sm text-muted-foreground">
-            Scaffold ready — pages and features are added in the next
-            development phases.
+          <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-muted-foreground">
+            KrishiHaat connects verified farmer groups with city buyers —
+            reserve the crop while it is still in the field.
           </p>
         </Container>
       </section>
