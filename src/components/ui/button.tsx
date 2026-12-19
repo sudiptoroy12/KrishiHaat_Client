@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "accent"
+  | "outline"
+  | "ghost"
+  | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
 /* All colors come from the centralized theme tokens (globals.css). */
@@ -10,6 +16,8 @@ const variantClasses: Record<ButtonVariant, string> = {
     "bg-primary text-primary-foreground hover:opacity-90 focus-visible:ring-primary",
   secondary:
     "bg-secondary text-secondary-foreground hover:opacity-90 focus-visible:ring-secondary",
+  accent:
+    "bg-accent text-accent-foreground hover:opacity-90 focus-visible:ring-accent",
   outline:
     "border border-primary text-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-primary",
   ghost: "text-heading hover:bg-muted focus-visible:ring-primary",
