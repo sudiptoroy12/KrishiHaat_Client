@@ -29,12 +29,7 @@ export default async function RegisterPage({
   const redirect = safeRedirect(str(sp.redirect));
 
   return (
-    <AuthShell
-      imageSrc="/images/harvest-workers.jpg"
-      imageAlt="Farm workers harvesting a field at dawn"
-      imageCaption="Every batch begins with people who grow the food."
-      blurb="Buyers get fresh produce at fair farm-gate prices. Operators get demand they can plan the season around. Everyone skips the middlemen."
-    >
+    <AuthShell>
       <RegisterForm redirect={redirect} />
     </AuthShell>
   );

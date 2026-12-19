@@ -8,6 +8,8 @@ import { FormField, inputClasses } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
 import { DISTRICTS } from "@/lib/districts";
 import { cn } from "@/lib/utils";
+import { PasswordFeedback } from "@/components/auth/password-feedback";
+import { passwordIsValid } from "@/lib/password";
 
 interface RegisterFormProps {
   redirect?: string;
@@ -30,14 +32,6 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** BD mobile: 013–019 + 8 digits. */
 const PHONE_RE = /^01[3-9]\d{8}$/;
 
-/** Live password rules — each one surfaces as an inline checklist item. */
-const PASSWORD_RULES = [
-  { test: (v: string) => v.length >= 8, label: "At least 8 characters" },
-  { test: (v: string) => /[A-Z]/.test(v), label: "One uppercase letter" },
-  { test: (v: string) => /[a-z]/.test(v), label: "One lowercase letter" },
-  { test: (v: string) => /\d/.test(v), label: "One number" },
-] as const;
-
 function validate(f: Fields, accountType: AccountType): Errors {
   const errors: Errors = {};
   if (!f.name.trim()) errors.name = "Enter your full name.";
@@ -58,7 +52,7 @@ function validate(f: Fields, accountType: AccountType): Errors {
     errors.farmName = "Enter your farm or group name.";
 
   if (!f.password) errors.password = "Choose a password.";
-  else if (!PASSWORD_RULES.every((r) => r.test(f.password)))
+  else if (!passwordIsValid(f.password))
     errors.password = "Password does not meet all requirements yet.";
 
   return errors;
@@ -67,8 +61,9 @@ function validate(f: Fields, accountType: AccountType): Errors {
 /**
  * Registration form UI: personal details, district dropdown (all 64),
  * account type (User / Operator) with a conditional farm-name field and
- * a live password-rule checklist. Valid submit shows an honest toast —
- * the real account is created once Better Auth is connected.
+ * inline password-rule errors under the field. Valid submit shows an
+ * honest toast — the real account is created once Better Auth is
+ * connected.
  */
 export function RegisterForm({ redirect }: RegisterFormProps) {
   const router = useRouter();
@@ -324,48 +319,36 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
           </FormField>
         )}
 
-        {/* Password + live rule checklist */}
-        <FormField label="Password" required error={showError("password")}>
-          {(id) => (
-            <input
-              id={id}
-              type="password"
-              autoComplete="new-password"
-              value={fields.password}
-              onChange={(e) => update("password", e.target.value)}
-              onBlur={() => blur("password")}
-              placeholder="••••••••"
-              aria-invalid={Boolean(showError("password"))}
-              className={inputClasses}
-            />
-          )}
-        </FormField>
-
-        <ul className="-mt-1 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-          {PASSWORD_RULES.map((rule) => {
-            const ok = rule.test(fields.password);
-            return (
-              <li
-                key={rule.label}
-                className={cn(
-                  "flex items-center gap-1.5 text-xs transition-colors",
-                  ok ? "text-primary" : "text-muted-foreground"
-                )}
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "grid size-4 place-items-center rounded-full text-[10px] font-bold",
-                    ok ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                  )}
-                >
-                  {ok ? "✓" : "•"}
-                </span>
-                {rule.label}
-              </li>
-            );
-          })}
-        </ul>
+        {/* Password — failing rules surface as inline errors below */}
+        <div className="flex flex-col gap-1.5">
+          <FormField
+            label="Password"
+            required
+            error={
+              showError("password") && !fields.password
+                ? showError("password")
+                : undefined
+            }
+          >
+            {(id) => (
+              <input
+                id={id}
+                type="password"
+                autoComplete="new-password"
+                value={fields.password}
+                onChange={(e) => update("password", e.target.value)}
+                onBlur={() => blur("password")}
+                placeholder="••••••••"
+                aria-invalid={
+                  Boolean(showError("password")) ||
+                  (fields.password !== "" && !passwordIsValid(fields.password))
+                }
+                className={inputClasses}
+              />
+            )}
+          </FormField>
+          <PasswordFeedback value={fields.password} />
+        </div>
 
         <Button type="submit" variant="primary" size="lg" className="w-full">
           Create account

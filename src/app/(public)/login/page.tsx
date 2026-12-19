@@ -27,12 +27,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const redirect = safeRedirect(str(sp.redirect));
 
   return (
-    <AuthShell
-      imageSrc="/images/fruit-basket.jpg"
-      imageAlt="Basket of fresh fruit from the harvest"
-      imageCaption="Your next meal is already growing."
-      blurb="Reserve the harvest while it is still in the field — pay a fair farm-gate price and follow every batch from soil to doorstep."
-    >
+    <AuthShell>
       <LoginForm redirect={redirect} />
     </AuthShell>
   );

@@ -6,6 +6,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { FormField, inputClasses } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
+import { PasswordFeedback } from "@/components/auth/password-feedback";
+import { passwordIsValid } from "@/lib/password";
 
 interface LoginFormProps {
   /** Path to return to after a real sign-in (from ?redirect=). */
@@ -22,8 +24,9 @@ function validate(email: string, password: string): Errors {
   else if (!EMAIL_RE.test(email.trim()))
     errors.email = "That doesn’t look like a valid email address.";
   if (!password) errors.password = "Enter your password.";
-  else if (password.length < 8)
-    errors.password = "Password must be at least 8 characters.";
+  else if (!passwordIsValid(password))
+    errors.password =
+      "Password must be at least 6 characters with one uppercase and one lowercase letter.";
   return errors;
 }
 
@@ -134,28 +137,39 @@ export function LoginForm({ redirect }: LoginFormProps) {
           )}
         </FormField>
 
-        <FormField label="Password" required error={show("password")}>
-          {(id) => (
-            <input
-              id={id}
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (touched.password)
-                  setErrors(validate(email, e.target.value));
-              }}
-              onBlur={() => {
-                setTouched((t) => ({ ...t, password: true }));
-                setErrors(validate(email, password));
-              }}
-              placeholder="••••••••"
-              aria-invalid={Boolean(show("password"))}
-              className={inputClasses}
-            />
-          )}
-        </FormField>
+        <div className="flex flex-col gap-1.5">
+          <FormField
+            label="Password"
+            required
+            error={show("password") && !password ? show("password") : undefined}
+          >
+            {(id) => (
+              <input
+                id={id}
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (touched.password)
+                    setErrors(validate(email, e.target.value));
+                }}
+                onBlur={() => {
+                  setTouched((t) => ({ ...t, password: true }));
+                  setErrors(validate(email, password));
+                }}
+                placeholder="••••••••"
+                aria-invalid={
+                  Boolean(show("password")) ||
+                  (password !== "" && !passwordIsValid(password))
+                }
+                className={inputClasses}
+              />
+            )}
+          </FormField>
+          {/* Failing rules listed as errors directly under the field. */}
+          <PasswordFeedback value={password} />
+        </div>
 
         <div className="flex items-center justify-between text-sm">
           <label className="flex items-center gap-2 text-muted-foreground">
