@@ -7,6 +7,7 @@ type ButtonVariant =
   | "accent"
   | "outline"
   | "ghost"
+  | "contrast"
   | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
@@ -21,6 +22,10 @@ const variantClasses: Record<ButtonVariant, string> = {
   outline:
     "border border-primary text-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-primary",
   ghost: "text-heading hover:bg-muted focus-visible:ring-primary",
+  /* For use on --secondary (dark green) bands: uses the band's own
+     foreground token so contrast holds in both themes. */
+  contrast:
+    "border border-secondary-foreground/40 text-secondary-foreground hover:bg-secondary-foreground/10 focus-visible:ring-secondary-foreground",
   danger:
     "bg-danger text-danger-foreground hover:opacity-90 focus-visible:ring-danger",
 };

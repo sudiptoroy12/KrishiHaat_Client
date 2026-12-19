@@ -1,39 +1,31 @@
-import { Container } from "@/components/ui/container";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { Hero } from "@/components/sections/hero";
+import { OpenBatches } from "@/components/sections/open-batches";
+import { HowItWorks } from "@/components/sections/how-it-works";
+import { SeasonalCrops } from "@/components/sections/seasonal-crops";
+import { WhyBuyDirect } from "@/components/sections/why-buy-direct";
+import { CtaBand } from "@/components/sections/cta-band";
+import { getOpenBatches } from "@/lib/data/batches";
+import { getCrops } from "@/lib/data/crops";
 
 /**
- * Landing placeholder — layout/branding only.
- * Business sections (hero, open batches, how-it-works) arrive in later phases.
- * All colors use centralized theme tokens (globals.css).
+ * KrishiHaat homepage — hero → open batches → how it works → seasonal
+ * crops → why buy direct → CTA. Mock data comes from async accessors
+ * that mirror the future API; loading.tsx shows the skeleton meanwhile.
  */
-export default function HomePage() {
+export default async function HomePage() {
+  const [openBatches, crops] = await Promise.all([
+    getOpenBatches(6),
+    getCrops({ limit: 8 }),
+  ]);
+
   return (
     <>
-      {/* Minimal top bar — the full navbar ships in a later phase. */}
-      <header className="sticky top-0 z-40 border-b border-border bg-surface/80 backdrop-blur">
-        <Container className="flex h-14 items-center justify-between">
-          <span className="text-sm font-bold tracking-tight text-heading">
-            KrishiHaat
-          </span>
-          <ThemeToggle />
-        </Container>
-      </header>
-
-      <section className="flex flex-1 items-center bg-background">
-        <Container className="py-24 text-center">
-          <p className="text-sm font-semibold uppercase tracking-widest text-primary">
-            Farm-to-Home Harvest Pre-Order
-          </p>
-          <h1 className="mt-4 text-4xl font-bold tracking-tight text-heading sm:text-5xl">
-            The harvest starts
-            <span className="text-primary"> before</span> it is picked.
-          </h1>
-          <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-muted-foreground">
-            KrishiHaat connects verified farmer groups with city buyers —
-            reserve the crop while it is still in the field.
-          </p>
-        </Container>
-      </section>
+      <Hero />
+      <OpenBatches batches={openBatches} />
+      <HowItWorks />
+      <SeasonalCrops crops={crops} />
+      <WhyBuyDirect />
+      <CtaBand />
     </>
   );
 }
