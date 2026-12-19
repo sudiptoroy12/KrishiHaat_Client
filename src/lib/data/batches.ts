@@ -306,3 +306,12 @@ export async function getOpenBatches(limit = 6): Promise<Batch[]> {
 export async function getBatchById(id: string): Promise<Batch | null> {
   return MOCK_BATCHES.find((b) => b._id === id) ?? null;
 }
+
+/**
+ * Synchronous existence check — used by src/proxy.ts to answer unknown
+ * batch ids with a real 404 *before* streaming starts (Cache Components
+ * sends the shell first, which would otherwise fix the status at 200).
+ */
+export function batchExists(id: string): boolean {
+  return MOCK_BATCHES.some((b) => b._id === id);
+}
