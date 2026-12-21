@@ -17,9 +17,9 @@ interface SmartImageProps {
 }
 
 /**
- * Image with a designed failure state: if the file 404s or errors, we render
- * a brand-tinted gradient tile with an emoji instead of a broken image.
- * Colors come from theme tokens only.
+ * Image with a designed failure state: if the file 404s, errors, or the
+ * record has no image (empty src), we render a brand-tinted gradient tile
+ * with an emoji instead of a broken image. Colors come from theme tokens only.
  */
 export function SmartImage({
   src,
@@ -32,15 +32,21 @@ export function SmartImage({
 }: SmartImageProps) {
   const [failed, setFailed] = useState(false);
 
+  // Records without an uploaded image arrive with `src: ""` — React warns
+  // on empty src attributes, so treat it the same as a failed load and go
+  // straight to the emoji fallback tile.
+  const hasSrc = src.trim().length > 0;
+  const showFallback = failed || !hasSrc;
+
   return (
     <div
       className={cn(
         "relative overflow-hidden bg-muted",
         className
       )}
-      aria-label={failed ? `${alt} (image unavailable)` : undefined}
+      aria-label={showFallback ? `${alt} (image unavailable)` : undefined}
     >
-      {failed ? (
+      {showFallback ? (
         <div
           aria-hidden
           className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/25 via-accent/15 to-secondary/30 text-4xl"

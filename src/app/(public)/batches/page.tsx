@@ -20,7 +20,7 @@ function str(value: string | string[] | undefined): string {
 /**
  * Harvest batches listing (Challenge 1 UI): search · category · district ·
  * sort · page all live in the URL, so reload/back/share keep the results.
- * Data is fetched through the API-shaped getBatches() accessor.
+ * Results come from GET /api/batches via the getBatches() accessor.
  */
 export default async function BatchesPage({
   searchParams,

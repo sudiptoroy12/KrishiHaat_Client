@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
+import type { Batch } from "@/types";
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
 import { SmartImage } from "@/components/ui/smart-image";
 import { Reveal } from "@/components/motion/reveal";
+import { formatBDT, formatDate, soldPercent } from "@/lib/format";
 
 const TRUST_POINTS = [
   "Verified farmer groups",
@@ -13,13 +15,21 @@ const TRUST_POINTS = [
   "Fresh after harvest",
 ] as const;
 
+interface HeroProps {
+  /** Newest open batch — drives the floating cards with real data. */
+  featured?: Batch | null;
+}
+
 /**
  * Homepage hero: editorial headline with a gold brush underline, two CTAs
  * and an image composition with floating cards. Everything animates in on
- * load (staggered) and honors prefers-reduced-motion.
+ * load (staggered) and honors prefers-reduced-motion. The floating cards
+ * render the live `featured` batch (title, price, stock); they hide when
+ * there is no open batch to show.
  */
-export function Hero() {
+export function Hero({ featured }: HeroProps) {
   const reducedMotion = useReducedMotion();
+  const percent = featured ? soldPercent(featured) : 0;
 
   /* Staggered entrance — disabled entirely when motion is reduced. */
   const enter = (delay: number) =>
@@ -145,59 +155,68 @@ export function Hero() {
             />
           </div>
 
-          {/* Floating card 1 — a real mock batch, linked to its detail page. */}
-          <motion.div
-            animate={reducedMotion ? undefined : { y: [0, -10, 0] }}
-            transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-            className="absolute -top-5 -left-3 hidden sm:block"
-          >
-            <Link
-              href="/batches/b-himsagar-2027"
-              className="flex w-60 items-center gap-3 rounded-2xl border border-border bg-surface/95 p-3 shadow-xl backdrop-blur transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          {/* Floating card 1 — the newest open batch, linked to its detail page. */}
+          {featured && (
+            <motion.div
+              animate={reducedMotion ? undefined : { y: [0, -10, 0] }}
+              transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+              className="absolute -top-5 -left-3 hidden sm:block"
             >
-              <SmartImage
-                src="/images/mango.jpg"
-                alt="Himsagar mangoes"
-                sizes="56px"
-                fallbackEmoji="🥭"
-                className="size-14 shrink-0 rounded-xl"
-              />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-heading">
-                  Himsagar Mango
+              <Link
+                href={`/batches/${featured._id}`}
+                className="flex w-60 items-center gap-3 rounded-2xl border border-border bg-surface/95 p-3 shadow-xl backdrop-blur transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <SmartImage
+                  src={featured.image}
+                  alt={featured.title}
+                  sizes="56px"
+                  fallbackEmoji="🥭"
+                  className="size-14 shrink-0 rounded-xl"
+                />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-heading">
+                    {featured.title}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {formatBDT(featured.pricePerKg)}/kg · {featured.district}
+                  </span>
+                  <span className="block text-[11px] font-semibold text-primary">
+                    Orders close {formatDate(featured.harvestDate)}
+                  </span>
                 </span>
-                <span className="block text-xs text-muted-foreground">
-                  ৳145/kg · Rajshahi
-                </span>
-                <span className="block text-[11px] font-semibold text-primary">
-                  Orders close 5 Jun 2027
-                </span>
-              </span>
-            </Link>
-          </motion.div>
+              </Link>
+            </motion.div>
+          )}
 
           {/* Floating card 2 — live stock snapshot of the same batch. */}
-          <motion.div
-            animate={reducedMotion ? undefined : { y: [0, 8, 0] }}
-            transition={{
-              duration: 5,
-              repeat: Infinity,
-              ease: "easeInOut",
-              delay: 0.8,
-            }}
-            className="absolute -right-3 bottom-6 hidden rounded-2xl border border-border bg-surface/95 p-4 shadow-xl backdrop-blur sm:block"
-          >
-            <p className="text-[11px] font-bold tracking-wider text-primary uppercase">
-              Still available
-            </p>
-            <p className="text-2xl font-bold text-heading">1,240 kg</p>
-            <div className="mt-2 h-1.5 w-32 overflow-hidden rounded-full bg-muted">
-              <div className="h-full w-[38%] rounded-full bg-accent" />
-            </div>
-            <p className="mt-1.5 text-[11px] text-muted-foreground">
-              38% of the batch already reserved
-            </p>
-          </motion.div>
+          {featured && (
+            <motion.div
+              animate={reducedMotion ? undefined : { y: [0, 8, 0] }}
+              transition={{
+                duration: 5,
+                repeat: Infinity,
+                ease: "easeInOut",
+                delay: 0.8,
+              }}
+              className="absolute -right-3 bottom-6 hidden rounded-2xl border border-border bg-surface/95 p-4 shadow-xl backdrop-blur sm:block"
+            >
+              <p className="text-[11px] font-bold tracking-wider text-primary uppercase">
+                Still available
+              </p>
+              <p className="text-2xl font-bold text-heading">
+                {featured.availableKg.toLocaleString("en-US")} kg
+              </p>
+              <div className="mt-2 h-1.5 w-32 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-accent"
+                  style={{ width: `${percent}%` }}
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
+                {percent}% of the batch already reserved
+              </p>
+            </motion.div>
+          )}
         </motion.div>
       </Container>
 

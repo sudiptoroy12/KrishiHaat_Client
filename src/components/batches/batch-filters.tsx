@@ -13,8 +13,8 @@ const selectClasses =
 /**
  * Search · category · district · sort controls whose state lives entirely
  * in the URL (Challenge 1): reload, share or go back and the results stay.
- * Mock data is filtered by the server-side-shaped getBatches() — the API
- * phase keeps this component unchanged.
+ * State maps 1:1 onto GET /api/batches query params — the server page
+ * re-fetches on every change.
  */
 export function BatchFilters() {
   const router = useRouter();

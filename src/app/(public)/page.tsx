@@ -9,8 +9,10 @@ import { getCrops } from "@/lib/data/crops";
 
 /**
  * KrishiHaat homepage — hero → open batches → how it works → seasonal
- * crops → why buy direct → CTA. Mock data comes from async accessors
- * that mirror the future API; loading.tsx shows the skeleton meanwhile.
+ * crops → why buy direct → CTA. Data comes from the live API
+ * (GET /api/batches, GET /api/crops); a fetch failure surfaces through
+ * the (public)/error.tsx boundary with a retry, and loading.tsx shows
+ * the skeleton meanwhile.
  */
 export default async function HomePage() {
   const [openBatches, crops] = await Promise.all([
@@ -20,7 +22,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero />
+      <Hero featured={openBatches[0] ?? null} />
       <OpenBatches batches={openBatches} />
       <HowItWorks />
       <SeasonalCrops crops={crops} />

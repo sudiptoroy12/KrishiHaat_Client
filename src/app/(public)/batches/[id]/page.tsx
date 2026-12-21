@@ -6,7 +6,7 @@ import { SmartImage } from "@/components/ui/smart-image";
 import { BatchCard } from "@/components/batches/batch-card";
 import { OrderPanel } from "@/components/batches/order-panel";
 import { Reveal } from "@/components/motion/reveal";
-import { getAllBatchIds, getBatchById, getBatches } from "@/lib/data/batches";
+import { getBatchById, getBatches } from "@/lib/data/batches";
 import { formatDate, isSoldOut, soldPercent } from "@/lib/format";
 
 interface Params {
@@ -14,23 +14,23 @@ interface Params {
 }
 
 /**
- * Prerender every mock batch at build time so each page ships its own
- * title/meta description inside the static HTML head (request-time
- * metadata streams after </head>, which SEO audits and some crawlers
- * never see). Unknown ids still 404 via src/proxy.ts.
+ * Batch detail is fully dynamic: the id is a real MongoDB ObjectId and
+ * existence is decided by GET /api/batches/:id (unknown ids → notFound()).
+ * Malformed ids are short-circuited with a real 404 by src/proxy.ts.
  */
-export async function generateStaticParams() {
-  return getAllBatchIds().map((id) => ({ id }));
-}
-
 export async function generateMetadata({ params }: Params) {
   const { id } = await params;
-  const batch = await getBatchById(id);
-  if (!batch) return { title: "Batch not found" };
-  return {
-    title: batch.title,
-    description: `${batch.cropName} from ${batch.farmName}, ${batch.district}. ${batch.availableKg} kg available at ৳${batch.pricePerKg}/kg — orders close ${formatDate(batch.harvestDate)}.`,
-  };
+  try {
+    const batch = await getBatchById(id);
+    if (!batch) return { title: "Batch not found" };
+    return {
+      title: batch.title,
+      description: `${batch.cropName} from ${batch.farmName}, ${batch.district}. ${batch.availableKg} kg available at ৳${batch.pricePerKg}/kg — orders close ${formatDate(batch.harvestDate)}.`,
+    };
+  } catch {
+    // API unreachable — the page body still surfaces the error boundary.
+    return { title: "Harvest batch" };
+  }
 }
 
 const STATUS_META = {
