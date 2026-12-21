@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { toast } from "sonner";
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/layout/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { useAuth } from "@/components/auth/auth-provider";
+import { dashboardPathFor } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
@@ -22,11 +25,15 @@ function isActivePath(pathname: string, href: string): boolean {
 }
 
 /**
- * Sticky public navbar: logo, active-route links, theme toggle,
- * Login/Register (no fake session yet) and a mobile hamburger panel.
+ * Sticky public navbar: logo, active-route links, theme toggle and the
+ * auth area — Login/Register while signed out, Dashboard/Sign out once a
+ * real session exists (from the Better Auth exchange), plus a mobile
+ * hamburger panel.
  */
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { status, user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
 
@@ -35,6 +42,15 @@ export function Navbar() {
   if (lastPath !== pathname) {
     setLastPath(pathname);
     setOpen(false);
+  }
+
+  const authed = status === "authenticated" && user !== null;
+
+  async function handleLogout() {
+    await logout();
+    toast.success("Signed out — your session was cleared.");
+    router.push("/");
+    router.refresh();
   }
 
   return (
@@ -71,12 +87,28 @@ export function Navbar() {
         {/* Desktop actions */}
         <div className="hidden items-center gap-2 md:flex">
           <ThemeToggle />
-          <Button href="/login" variant="ghost" size="sm">
-            Login
-          </Button>
-          <Button href="/register" variant="primary" size="sm">
-            Register
-          </Button>
+          {authed && user ? (
+            <>
+              <Button href={dashboardPathFor(user)} variant="ghost" size="sm">
+                Dashboard
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleLogout}>
+                Sign out
+              </Button>
+            </>
+          ) : status === "loading" ? (
+            /* Session restore running — hold the space, don't flash links. */
+            <span aria-hidden className="h-9 w-40" />
+          ) : (
+            <>
+              <Button href="/login" variant="ghost" size="sm">
+                Login
+              </Button>
+              <Button href="/register" variant="primary" size="sm">
+                Register
+              </Button>
+            </>
+          )}
         </div>
 
         {/* Mobile actions */}
@@ -149,12 +181,31 @@ export function Navbar() {
                 );
               })}
               <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-4">
-                <Button href="/login" variant="outline" size="md">
-                  Login
-                </Button>
-                <Button href="/register" variant="primary" size="md">
-                  Register
-                </Button>
+                {authed && user ? (
+                  <>
+                    <Button
+                      href={dashboardPathFor(user)}
+                      variant="outline"
+                      size="md"
+                    >
+                      Dashboard
+                    </Button>
+                    <Button variant="primary" size="md" onClick={handleLogout}>
+                      Sign out
+                    </Button>
+                  </>
+                ) : status === "loading" ? (
+                  <span aria-hidden className="col-span-2 h-11" />
+                ) : (
+                  <>
+                    <Button href="/login" variant="outline" size="md">
+                      Login
+                    </Button>
+                    <Button href="/register" variant="primary" size="md">
+                      Register
+                    </Button>
+                  </>
+                )}
               </div>
             </Container>
           </motion.div>
