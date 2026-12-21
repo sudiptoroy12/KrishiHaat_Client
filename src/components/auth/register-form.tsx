@@ -10,6 +10,9 @@ import { DISTRICTS } from "@/lib/districts";
 import { cn } from "@/lib/utils";
 import { PasswordFeedback } from "@/components/auth/password-feedback";
 import { passwordIsValid } from "@/lib/password";
+import { useAuth } from "@/components/auth/auth-provider";
+import { dashboardPathFor } from "@/lib/auth";
+import { AuthError } from "@/lib/auth-client";
 
 interface RegisterFormProps {
   redirect?: string;
@@ -59,14 +62,15 @@ function validate(f: Fields, accountType: AccountType): Errors {
 }
 
 /**
- * Registration form UI: personal details, district dropdown (all 64),
- * account type (User / Operator) with a conditional farm-name field and
- * inline password-rule errors under the field. Valid submit shows an
- * honest toast — the real account is created once Better Auth is
- * connected.
+ * Registration form: personal details, district dropdown (all 64),
+ * account type (Buyer / Operator) with a conditional farm-name field and
+ * inline password-rule errors. A valid submit creates the REAL account on
+ * the existing backend (Better Auth), auto-signs-in via the JWT exchange
+ * and redirects by role — new operators always land unverified.
  */
 export function RegisterForm({ redirect }: RegisterFormProps) {
   const router = useRouter();
+  const { register } = useAuth();
   const [accountType, setAccountType] = useState<AccountType>("user");
   const [fields, setFields] = useState<Fields>({
     name: "",
@@ -79,6 +83,7 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
   const [touched, setTouched] = useState<Partial<Record<keyof Fields, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
+  const [submitting, setSubmitting] = useState(false);
 
   const showError = (key: keyof Fields) =>
     (touched[key] || submitted) ? errors[key] : undefined;
@@ -100,7 +105,7 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
       setErrors(validate(fields, type));
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitted(true);
     const found = validate(fields, accountType);
@@ -117,13 +122,40 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
       toast.error("Please fix the highlighted fields.");
       return;
     }
-    toast.info("Account creation activates once the auth backend is connected.", {
-      description:
+
+    setSubmitting(true);
+    try {
+      const user = await register({
+        name: fields.name,
+        email: fields.email,
+        password: fields.password,
+        phone: fields.phone,
+        district: fields.district,
+        role: accountType,
+        farmName: accountType === "operator" ? fields.farmName : undefined,
+      });
+      toast.success(
         accountType === "operator"
-          ? "Your operator profile and farm details are ready for verification."
-          : "Your details are validated and ready for Better Auth integration.",
-    });
-    if (redirect) router.push(redirect);
+          ? "Operator account created — pending admin verification."
+          : "Account created — welcome to KrishiHaat!",
+        {
+          description:
+            accountType === "operator"
+              ? "You can sign in now, but listings unlock once an admin verifies your group."
+              : undefined,
+        }
+      );
+      router.push(redirect ?? dashboardPathFor(user));
+      router.refresh();
+    } catch (err) {
+      const message =
+        err instanceof AuthError
+          ? err.message
+          : "Registration failed. Please try again.";
+      toast.error(message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const typeOptions: { value: AccountType; title: string; body: string; icon: string }[] = [
@@ -155,8 +187,9 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
       <button
         type="button"
         onClick={() =>
-          toast.info("Google sign-up activates once the auth backend is connected.", {
-            description: "The OAuth flow is wired up in the backend phase.",
+          toast.info("Google sign-up is not available yet.", {
+            description:
+              "Google OAuth is disabled on the backend — email sign-up works today.",
           })
         }
         className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-border bg-surface px-5 text-sm font-semibold text-heading transition-colors hover:border-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus:ring-offset-background"
@@ -350,8 +383,14 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
           <PasswordFeedback value={fields.password} />
         </div>
 
-        <Button type="submit" variant="primary" size="lg" className="w-full">
-          Create account
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="w-full"
+          disabled={submitting}
+        >
+          {submitting ? "Creating account…" : "Create account"}
         </Button>
       </form>
 

@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import { RegisterForm } from "@/components/auth/register-form";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata = {
   title: "Register",
@@ -17,20 +19,46 @@ function safeRedirect(value: string): string | undefined {
   return value;
 }
 
+/** Approximates the form card while ?redirect= streams in. */
+function RegisterFormFallback() {
+  return (
+    <div aria-hidden className="flex w-full flex-col gap-4">
+      <Skeleton className="h-9 w-64" />
+      <Skeleton className="h-24 w-full rounded-xl" />
+      <Skeleton className="h-12 w-full rounded-lg" />
+      <Skeleton className="h-12 w-full rounded-lg" />
+    </div>
+  );
+}
+
 /**
- * Registration page (UI only): Buyer / Operator account types, 64-district
- * dropdown, conditional farm-name field and a live password checklist.
- * Creating the real account happens in the backend phase.
+ * Reads ?redirect= inside its own <Suspense> boundary so the App Shell
+ * stays shared across links (Next 16 instant-navigation validation —
+ * URL data must not be awaited above the boundary).
  */
-export default async function RegisterPage({
+async function RegisterFormWithRedirect({
   searchParams,
-}: PageProps<"/register">) {
+}: {
+  searchParams: PageProps<"/register">["searchParams"];
+}) {
   const sp = await searchParams;
   const redirect = safeRedirect(str(sp.redirect));
+  return <RegisterForm redirect={redirect} />;
+}
 
+/**
+ * Registration page: Buyer / Operator account types, 64-district
+ * dropdown, conditional farm-name field and a live password checklist.
+ * The real account is created on the existing backend (Better Auth).
+ */
+export default function RegisterPage({
+  searchParams,
+}: PageProps<"/register">) {
   return (
     <AuthShell>
-      <RegisterForm redirect={redirect} />
+      <Suspense fallback={<RegisterFormFallback />}>
+        <RegisterFormWithRedirect searchParams={searchParams} />
+      </Suspense>
     </AuthShell>
   );
 }

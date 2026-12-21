@@ -8,6 +8,9 @@ import { FormField, inputClasses } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
 import { PasswordFeedback } from "@/components/auth/password-feedback";
 import { passwordIsValid } from "@/lib/password";
+import { useAuth } from "@/components/auth/auth-provider";
+import { dashboardPathFor } from "@/lib/auth";
+import { AuthError } from "@/lib/auth-client";
 
 interface LoginFormProps {
   /** Path to return to after a real sign-in (from ?redirect=). */
@@ -31,22 +34,25 @@ function validate(email: string, password: string): Errors {
 }
 
 /**
- * Sign-in form UI with inline validation and a Google button.
- * No fake session: a valid submit shows an honest toast explaining that
- * authentication lands with the backend phase (Better Auth).
+ * Sign-in form: inline validation, real email/password authentication
+ * against the existing backend (Better Auth → JWT exchange), loading
+ * state on submit and role-based redirect afterwards. A Google button is
+ * shown but honest — the backend has Google OAuth disabled (no client id).
  */
 export function LoginForm({ redirect }: LoginFormProps) {
   const router = useRouter();
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [touched, setTouched] = useState<Partial<Record<keyof Errors, boolean>>>({});
+  const [submitting, setSubmitting] = useState(false);
 
   function show(field: keyof Errors) {
     return touched[field] ? errors[field] : undefined;
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const found = validate(email, password);
     setErrors(found);
@@ -55,16 +61,28 @@ export function LoginForm({ redirect }: LoginFormProps) {
       toast.error("Please fix the highlighted fields.");
       return;
     }
-    // Honest state — no simulated success.
-    toast.info("Sign-in activates once the auth backend is connected.", {
-      description: "Your form is valid and ready for Better Auth integration.",
-    });
-    if (redirect) router.push(redirect);
+
+    setSubmitting(true);
+    try {
+      const user = await login(email, password);
+      toast.success(`Welcome back, ${user.name}!`);
+      router.push(redirect ?? dashboardPathFor(user));
+      router.refresh();
+    } catch (err) {
+      const message =
+        err instanceof AuthError
+          ? err.message
+          : "Sign-in failed. Please try again.";
+      toast.error(message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function handleGoogle() {
-    toast.info("Google sign-in activates once the auth backend is connected.", {
-      description: "The OAuth flow is wired up in the backend phase.",
+    toast.info("Google sign-in is not available yet.", {
+      description:
+        "Google OAuth is disabled on the backend — email sign-in works today.",
     });
   }
 
@@ -187,8 +205,14 @@ export function LoginForm({ redirect }: LoginFormProps) {
           </Link>
         </div>
 
-        <Button type="submit" variant="primary" size="lg" className="w-full">
-          Sign in
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="w-full"
+          disabled={submitting}
+        >
+          {submitting ? "Signing in…" : "Sign in"}
         </Button>
       </form>
 
