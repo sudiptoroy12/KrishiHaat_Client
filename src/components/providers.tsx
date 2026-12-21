@@ -3,18 +3,21 @@
 import { Toaster } from "sonner";
 import { useTheme } from "next-themes";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { AuthProvider } from "@/components/auth/auth-provider";
 
 /**
  * Global client-side providers.
- * Currently: light/dark theme + sonner toast host (used for every
- * notification — never alert()). Auth/session and motion providers are
- * added in later phases.
+ * Currently: light/dark theme, auth/session (Better Auth against the
+ * existing backend) + sonner toast host (used for every notification —
+ * never alert()). Motion providers are added in later phases.
  */
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
-      <ThemedToaster />
-      {children}
+      <AuthProvider>
+        <ThemedToaster />
+        {children}
+      </AuthProvider>
     </ThemeProvider>
   );
 }
