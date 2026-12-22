@@ -1,3 +1,4 @@
+
 "use client";
 
 /**
@@ -16,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
+import { CreditCard } from "lucide-react";
 import type { Order, OrderStatus } from "@/types";
 
 interface UserStats {
@@ -65,6 +67,17 @@ export default function UserDashboardPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           Your orders and purchases, calculated by the KrishiHaat API.
         </p>
+
+        <div className="mt-4">
+          <Button
+            href="/dashboard/user/payments"
+            variant="outline"
+            size="md"
+          >
+            <CreditCard className="mr-2 h-4 w-4" />
+            Payment History
+          </Button>
+        </div>
       </div>
 
       {/* KPIs */}
