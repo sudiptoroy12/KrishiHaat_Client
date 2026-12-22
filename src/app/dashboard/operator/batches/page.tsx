@@ -1,18 +1,24 @@
 
 "use client";
 
-import { useCallback } from "react";
-import Link from "next/link";
+import { useCallback, useState } from "react";
+import Image from "next/image";
+import {
+  AlertTriangle,
+  PackageCheck,
+  LoaderCircle,
+} from "lucide-react";
+
 import { api } from "@/lib/api";
 import { formatBDT, formatDate } from "@/lib/format";
 import type { Batch, PagedBatches } from "@/types";
+
 import { useProtectedFetch } from "@/components/dashboard/use-protected-fetch";
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FetchError } from "@/components/dashboard/fetch-error";
 import { Skeleton } from "@/components/ui/skeleton";
-import Image from "next/image";
 
 const STATUS_META: Record<
   Batch["status"],
@@ -33,94 +39,105 @@ export default function OperatorBatchesPage() {
   const { data, error, loading, reload } =
     useProtectedFetch<PagedBatches>(fetchBatches, []);
 
+  const batches = data?.batches ?? [];
+
   return (
-    <Container className="flex flex-col gap-8">
-      {/* Page heading */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-            Operator dashboard
-          </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-heading">
-            My Batches
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            View and manage your harvest listings.
-          </p>
+    <div className="min-h-screen bg-background py-8 sm:py-10">
+      <Container>
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-medium text-muted-foreground">
+              Operator Dashboard
+            </p>
+
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              My Batches
+            </h1>
+
+            <p className="mt-2 text-sm text-muted-foreground">
+              Create, manage, and track your harvest batches.
+            </p>
+          </div>
+
+          <Button href="/dashboard/operator/batches/new">
+            Create New Batch
+          </Button>
         </div>
 
-        <Button href="/dashboard/operator/batches/new">
-          + Create New Batch
-        </Button>
-      </div>
+        {!loading && !error && batches.length > 0 && (
+          <div className="mb-6 grid gap-4 sm:grid-cols-3">
+            <SummaryCard
+              label="Total Batches"
+              value={batches.length}
+            />
 
-      {/* Summary */}
-      {data && (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <SummaryCard
-            label="Total batches"
-            value={data.total}
-          />
-          <SummaryCard
-            label="Open batches"
-            value={data.batches.filter((batch) => batch.status === "open").length}
-          />
-          <SummaryCard
-            label="Completed batches"
-            value={data.batches.filter((batch) => batch.status === "delivered").length}
-          />
-        </div>
-      )}
+            <SummaryCard
+              label="Open Batches"
+              value={batches.filter((batch) => batch.status === "open").length}
+            />
 
-      {/* Loading */}
-      {loading && (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} className="h-72 rounded-2xl" />
-          ))}
-        </div>
-      )}
+            <SummaryCard
+              label="Total Available"
+              value={`${batches.reduce(
+                (total, batch) => total + batch.availableKg,
+                0
+              )} kg`}
+            />
+          </div>
+        )}
 
-      {/* Error */}
-    {error !== null && (
-  <FetchError error={error} retry={reload} />
-)}
-
-      {/* Batch list */}
-      {data && (
-        <>
-          {data.batches.length === 0 ? (
-            <div className="rounded-2xl border border-border bg-surface px-6 py-16 text-center">
-              <div className="text-4xl" aria-hidden>
-                🌾
-              </div>
-              <h2 className="mt-4 text-xl font-semibold text-heading">
-                No batches yet
-              </h2>
-              <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                You haven&apos;t listed any harvest batches. Create your first
-                batch to start receiving pre-orders.
-              </p>
-              <Button
-                href="/dashboard/operator/batches/new"
-                className="mt-6"
+        {loading && (
+          <div className="grid gap-5 md:grid-cols-2">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div
+                key={index}
+                className="overflow-hidden rounded-2xl border border-border bg-card p-4"
               >
+                <Skeleton className="h-48 w-full rounded-xl" />
+                <Skeleton className="mt-4 h-5 w-2/3" />
+                <Skeleton className="mt-3 h-4 w-1/2" />
+                <Skeleton className="mt-5 h-10 w-full" />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {error !== null && (
+          <FetchError error={error} retry={reload} />
+        )}
+
+        {!loading && !error && batches.length === 0 && (
+          <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
+            <h2 className="text-lg font-semibold text-foreground">
+              No batches yet
+            </h2>
+
+            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+              You have not created any harvest batches. Create your first
+              batch to make your products available to buyers.
+            </p>
+
+            <div className="mt-6">
+              <Button href="/dashboard/operator/batches/new">
                 Create Your First Batch
               </Button>
             </div>
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {data.batches.map((batch) => (
-                <BatchManagementCard
-                  key={batch._id}
-                  batch={batch}
-                />
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </Container>
+          </div>
+        )}
+
+        {!loading && !error && batches.length > 0 && (
+          <div className="grid gap-5 md:grid-cols-2">
+            {batches.map((batch) => (
+              <BatchManagementCard
+                key={batch._id}
+                batch={batch}
+                onUpdated={reload}
+              />
+            ))}
+          </div>
+        )}
+      </Container>
+    </div>
   );
 }
 
@@ -129,123 +146,364 @@ function SummaryCard({
   value,
 }: {
   label: string;
-  value: number;
+  value: string | number;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface p-5">
+    <div className="rounded-2xl border border-border bg-card p-5">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-heading">{value}</p>
+      <p className="mt-2 text-2xl font-bold text-foreground">{value}</p>
     </div>
   );
 }
 
-function BatchManagementCard({ batch }: { batch: Batch }) {
-  const status = STATUS_META[batch.status];
-  const soldKg = batch.totalKg - batch.availableKg;
-  const soldPercent = Math.round((soldKg / batch.totalKg) * 100);
+function BatchManagementCard({
+  batch,
+  onUpdated,
+}: {
+  batch: Batch;
+  onUpdated: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [pendingStatus, setPendingStatus] = useState<
+    "dispatched" | "delivered" | "cancelled" | null
+  >(null);
+
+  const statusMeta = STATUS_META[batch.status];
+
+  const confirmationContent = {
+    dispatched: {
+      title: "Mark Batch as Dispatched?",
+      description:
+        "Are you sure this batch has been dispatched? This will update the status of its confirmed orders.",
+      confirmLabel: "Yes, Dispatch",
+      confirmVariant: "primary" as const,
+    },
+    delivered: {
+      title: "Mark Batch as Delivered?",
+      description:
+        "Please confirm that this batch has been successfully delivered. This will update the related order statuses.",
+      confirmLabel: "Yes, Mark Delivered",
+      confirmVariant: "primary" as const,
+    },
+    cancelled: {
+      title: "Cancel This Batch?",
+      description:
+        "Are you sure you want to cancel this batch? Confirmed orders may be cancelled, and paid orders may require refunds.",
+      confirmLabel: "Yes, Cancel Batch",
+      confirmVariant: "danger" as const,
+    },
+  };
+
+  async function confirmStatusChange() {
+    if (!pendingStatus || saving) return;
+
+    setSaving(true);
+    setActionError("");
+
+    try {
+      await api.patch(`/batches/${batch._id}/status`, {
+        status: pendingStatus,
+      });
+
+      setPendingStatus(null);
+      onUpdated();
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : "Unable to update batch status. Please try again."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-      <div className="relative aspect-[16/9] overflow-hidden bg-muted">
-        {batch.image ? (
-      <Image
-  src={batch.image}
-  alt={batch.title}
-  fill
-  unoptimized
-  className="object-cover"
-/>
-        ) : (
-          <div className="flex h-full items-center justify-center text-4xl">
-            🌾
-          </div>
-        )}
-      </div>
+    <>
+      <article className="overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="relative h-48 w-full bg-muted">
+          <Image
+            src={batch.image}
+            alt={batch.title}
+            fill
+            unoptimized
+            className="object-cover"
+            sizes="(max-width: 768px) 100vw, 50vw"
+          />
+        </div>
 
-      <div className="flex flex-1 flex-col gap-4 p-5">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+        <div className="p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium text-muted-foreground">
               {batch.cropName}
             </p>
-            <h2 className="mt-1 line-clamp-2 text-lg font-semibold text-heading">
-              {batch.title}
-            </h2>
-          </div>
-          <Badge tone={status.tone} dot>
-            {status.label}
-          </Badge>
-        </div>
 
-        <div className="grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <p className="text-muted-foreground">Total quantity</p>
-            <p className="mt-1 font-semibold text-heading">
-              {batch.totalKg} kg
-            </p>
+            <Badge tone={statusMeta.tone}>
+              {statusMeta.label}
+            </Badge>
           </div>
-          <div>
-            <p className="text-muted-foreground">Available</p>
-            <p className="mt-1 font-semibold text-heading">
-              {batch.availableKg} kg
-            </p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Price per kg</p>
-            <p className="mt-1 font-semibold text-heading">
-              {formatBDT(batch.pricePerKg)}
-            </p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Harvest date</p>
-            <p className="mt-1 font-semibold text-heading">
-              {formatDate(batch.harvestDate)}
-            </p>
-          </div>
-        </div>
 
-        <div>
-          <div className="mb-2 flex justify-between text-xs">
-            <span className="text-muted-foreground">Reserved quantity</span>
-            <span className="font-semibold text-heading">
-              {soldKg} / {batch.totalKg} kg
-            </span>
-          </div>
-          <div
-            className="h-2 overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-valuenow={soldPercent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`${soldPercent}% reserved`}
-          >
-            <div
-              className="h-full rounded-full bg-primary transition-all"
-              style={{ width: `${soldPercent}%` }}
+          <h2 className="mt-2 text-lg font-semibold text-foreground">
+            {batch.title}
+          </h2>
+
+          <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+            {batch.description}
+          </p>
+
+          <div className="mt-5 grid grid-cols-2 gap-4">
+            <InfoItem
+              label="Total Quantity"
+              value={`${batch.totalKg} kg`}
+            />
+
+            <InfoItem
+              label="Available"
+              value={`${batch.availableKg} kg`}
+            />
+
+            <InfoItem
+              label="Price per KG"
+              value={formatBDT(batch.pricePerKg)}
+            />
+
+            <InfoItem
+              label="Harvest Date"
+              value={formatDate(batch.harvestDate)}
             />
           </div>
-        </div>
 
-        <div className="mt-auto flex items-center justify-between border-t border-border pt-4">
-          <span className="text-xs text-muted-foreground">
-            {batch.district}
-          </span>
-          <Link
-            href={`/batches/${batch._id}`}
-            className="text-sm font-semibold text-primary hover:underline"
-          >
-            View listing →
-          </Link>
-          {batch.status === "open" && (
-  <Link
-    href={`/dashboard/operator/batches/${batch._id}/edit`}
-    className="inline-flex items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted"
-  >
-    Edit Batch
-  </Link>
-)}
+          <div className="mt-5">
+            <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+              <span>Reserved quantity</span>
+
+              <span>
+                {Math.max(0, batch.totalKg - batch.availableKg)} /{" "}
+                {batch.totalKg} kg
+              </span>
+            </div>
+
+            <div className="h-2 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{
+                  width: `${
+                    batch.totalKg > 0
+                      ? Math.min(
+                          100,
+                          Math.max(
+                            0,
+                            ((batch.totalKg - batch.availableKg) /
+                              batch.totalKg) *
+                              100
+                          )
+                        )
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+
+          <p className="mt-4 text-sm text-muted-foreground">
+            Location:{" "}
+            <span className="font-medium text-foreground">
+              {batch.district}
+            </span>
+          </p>
+
+          {actionError && (
+            <p
+              role="alert"
+              className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+            >
+              {actionError}
+            </p>
+          )}
+
+          {saving && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Updating batch status...
+            </p>
+          )}
+
+          <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4">
+            {batch.status === "open" && (
+              <>
+                <Button
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => {
+                    setActionError("");
+                    setPendingStatus("dispatched");
+                  }}
+                >
+                  Mark Dispatched
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={saving}
+                  onClick={() => {
+                    setActionError("");
+                    setPendingStatus("cancelled");
+                  }}
+                >
+                  Cancel Batch
+                </Button>
+              </>
+            )}
+
+            {batch.status === "dispatched" && (
+              <Button
+                size="sm"
+                disabled={saving}
+                onClick={() => {
+                  setActionError("");
+                  setPendingStatus("delivered");
+                }}
+              >
+                Mark Delivered
+              </Button>
+            )}
+
+            <div className="ml-auto flex flex-wrap gap-2">
+              <Button
+                href={`/batches/${batch._id}`}
+                variant="outline"
+                size="sm"
+              >
+                View Listing
+              </Button>
+
+              {batch.status === "open" && (
+                <Button
+                  href={`/dashboard/operator/batches/${batch._id}/edit`}
+                  variant="secondary"
+                  size="sm"
+                >
+                  Edit
+                </Button>
+              )}
+
+              <Button
+                href={`/dashboard/operator/batches/${batch._id}/orders`}
+                variant="outline"
+                size="sm"
+              >
+                View Orders
+              </Button>
+            </div>
+          </div>
         </div>
-      </div>
-    </article>
+      </article>
+
+      {pendingStatus && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={() => {
+            if (!saving) setPendingStatus(null);
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="batch-confirm-title"
+            aria-describedby="batch-confirm-description"
+            className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-5 flex items-center gap-3">
+              <div
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${
+                  pendingStatus === "cancelled"
+                    ? "bg-destructive/10 text-destructive"
+                    : "bg-primary/10 text-primary"
+                }`}
+              >
+                {pendingStatus === "cancelled" ? (
+                  <AlertTriangle className="h-6 w-6" />
+                ) : (
+                  <PackageCheck className="h-6 w-6" />
+                )}
+              </div>
+
+              <div>
+                <h3
+                  id="batch-confirm-title"
+                  className="text-lg font-semibold text-foreground"
+                >
+                  {confirmationContent[pendingStatus].title}
+                </h3>
+
+                <p className="text-xs text-muted-foreground">
+                  {batch.title}
+                </p>
+              </div>
+            </div>
+
+            <p
+              id="batch-confirm-description"
+              className="text-sm leading-6 text-muted-foreground"
+            >
+              {confirmationContent[pendingStatus].description}
+            </p>
+
+            {pendingStatus === "cancelled" && (
+              <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/5 p-3">
+                <p className="text-xs leading-5 text-destructive">
+                  Please review the related orders and payment statuses
+                  before confirming this action.
+                </p>
+              </div>
+            )}
+
+            <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <Button
+                variant="outline"
+                disabled={saving}
+                onClick={() => setPendingStatus(null)}
+              >
+                Go Back
+              </Button>
+
+              <Button
+                variant={confirmationContent[pendingStatus].confirmVariant}
+                disabled={saving}
+                onClick={confirmStatusChange}
+              >
+                {saving ? (
+                  <>
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  confirmationContent[pendingStatus].confirmLabel
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function InfoItem({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-1 text-sm font-semibold text-foreground">
+        {value}
+      </p>
+    </div>
   );
 }

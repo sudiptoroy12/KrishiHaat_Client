@@ -36,13 +36,18 @@ function roleLabel(user: User): string {
   return "Buyer";
 }
 
+
 function navFor(user: User): { href: string; label: string }[] {
   if (user.role === "admin") {
     return [
       { href: "/dashboard/admin", label: "Overview" },
+      { href: "/dashboard/admin/crops", label: "Crop Management" },
+      { href: "/dashboard/admin/batches", label: "Batch Oversight" },
+      { href: "/dashboard/admin/users", label: "User Management" },
       { href: "/dashboard/profile", label: "Profile" },
     ];
   }
+
   if (user.role === "operator") {
     return user.isVerified
       ? [
@@ -54,6 +59,7 @@ function navFor(user: User): { href: string; label: string }[] {
           { href: "/dashboard/profile", label: "Profile" },
         ];
   }
+
   return [
     { href: "/dashboard/user", label: "Overview" },
     { href: "/dashboard/profile", label: "Profile" },
