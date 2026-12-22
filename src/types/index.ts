@@ -96,7 +96,13 @@ export type OrderStatus =
   | "failed"
   | "cancelled";
 
-export type PaymentStatus = "unpaid" | "paid" | "refund_pending";
+/** Mirrors the backend order PAYMENT_STATUSES enum (webhook-driven). */
+export type PaymentStatus =
+  | "unpaid"
+  | "paid"
+  | "refund_pending"
+  | "refunded"
+  | "refund_failed";
 
 export interface Order {
   _id: string;
@@ -122,29 +128,45 @@ export interface Order {
   totalAmount: number;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
-  /** Unique transaction ID sent to SSLCommerz. */
+  /** Unique server-generated reference (KH-…), sent to Stripe metadata. */
   tranId: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 /* --------------------------- payments ---------------------------- */
 
+/** Stripe Checkout outcome recorded by the verified webhook (VALID / FAILED / CANCELLED). */
 export type PaymentResult = "VALID" | "FAILED" | "CANCELLED";
 
+export type RefundStatus = "none" | "pending" | "succeeded" | "failed";
+
+/**
+ * Mirrors the backend's publicPayment() shape — one row per Stripe
+ * Checkout Session, written only by the signature-verified webhook.
+ */
 export interface Payment {
   _id: string;
   orderId: string;
   batchId: string;
   tranId: string;
-  /** SSLCommerz validation ID (valid payments only). */
-  valId?: string;
+  /** Stripe Checkout Session id (unique — one row per session). */
+  sessionId: string;
+  paymentIntentId: string;
+  /** BDT, from Stripe session.amount_total / 100 — never client-entered. */
   amount: number;
-  currency: "BDT";
+  /** Lowercase ISO currency code, e.g. "bdt". */
+  currency: string;
   status: PaymentResult;
-  /** e.g. bKash, VISA */
-  cardType?: string;
+  /** e.g. "card" */
+  paymentMethod: string;
+  refundStatus: RefundStatus;
+  stripeRefundId: string;
+  refundedAmount: number;
+  refundedAt: string | null;
   buyerEmail: string;
   operatorEmail: string;
   cropName: string;
   createdAt: string;
+  updatedAt: string;
 }
