@@ -145,6 +145,7 @@ export type RefundStatus = "none" | "pending" | "succeeded" | "failed";
  * Mirrors the backend's publicPayment() shape — one row per Stripe
  * Checkout Session, written only by the signature-verified webhook.
  */
+
 export interface Payment {
   _id: string;
   orderId: string;
@@ -169,4 +170,14 @@ export interface Payment {
   cropName: string;
   createdAt: string;
   updatedAt: string;
+  /** Included by GET /api/admin/payments only. */
+  orderPaymentStatus?: PaymentStatus | "unknown";
 }
+
+/** Response from GET /api/admin/payments. */
+export interface AdminPaymentsResponse {
+  payments: Payment[];
+  total: number;
+  revenue: number;
+}
+

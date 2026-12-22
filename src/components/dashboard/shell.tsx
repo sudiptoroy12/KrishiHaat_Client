@@ -44,6 +44,7 @@ function navFor(user: User): { href: string; label: string }[] {
       { href: "/dashboard/admin/crops", label: "Crop Management" },
       { href: "/dashboard/admin/batches", label: "Batch Oversight" },
       { href: "/dashboard/admin/users", label: "User Management" },
+      { href: "/dashboard/admin/payments", label: "Payment " },
       { href: "/dashboard/profile", label: "Profile" },
     ];
   }
