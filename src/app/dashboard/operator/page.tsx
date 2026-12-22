@@ -77,21 +77,39 @@ export default function OperatorDashboardPage() {
         </div>
       )}
 
-      <section className="rounded-2xl border border-border bg-surface p-6">
-        <h2 className="text-lg font-semibold text-heading">Quick actions</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Listing a new harvest batch and managing existing ones arrive with
-          the marketplace phase — your stats above are already live.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Button href="/batches" variant="outline" size="md">
-            View marketplace
-          </Button>
-          <Button href="/dashboard/profile" variant="ghost" size="md">
-            Edit profile
-          </Button>
-        </div>
-      </section>
+    <section className="rounded-2xl border border-border bg-surface p-6">
+  <h2 className="text-lg font-semibold text-heading">Quick actions</h2>
+  <p className="mt-1 text-sm text-muted-foreground">
+    Manage your harvest batches, create new listings, and track your
+    available produce.
+  </p>
+
+  <div className="mt-4 flex flex-wrap gap-3">
+    <Button
+      href="/dashboard/operator/batches"
+      variant="primary"
+      size="md"
+    >
+      Manage My Batches
+    </Button>
+
+    <Button
+      href="/dashboard/operator/batches/new"
+      variant="outline"
+      size="md"
+    >
+      Create New Batch
+    </Button>
+
+    <Button href="/batches" variant="ghost" size="md">
+      View Marketplace
+    </Button>
+
+    <Button href="/dashboard/profile" variant="ghost" size="md">
+      Edit Profile
+    </Button>
+  </div>
+</section>
     </Container>
   );
 }
