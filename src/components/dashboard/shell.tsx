@@ -1,24 +1,16 @@
+
 "use client";
 
 /**
- * Authenticated chrome for every /dashboard route:
- *  - waits out the boot restore (status "loading") without flashing a
- *    redirect, then bounces anonymous visitors to /login?redirect=…;
- *  - enforces the role gate client-side (admin / verified operator /
- *    pending operator / buyer paths) using the role from the backend —
- *    the API enforces the same rules server-side on every request;
- *  - renders the themed top bar: logo, per-role nav, theme toggle,
- *    identity badge and sign-out.
- *
- * `{children}` is ALWAYS part of the render tree (hidden behind the
- * guard overlay until the session is verified): Next 16 instant-
- * navigation validation drops any segment a layout omits, and returning
- * early without children triggers "instant-unrendered-segment".
+ * Authenticated chrome for every /dashboard route.
+ * DashboardShell provides a Suspense boundary for usePathname(),
+ * which Next.js 16 may need during production prerendering.
  */
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { toast } from "sonner";
+
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,15 +19,28 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useAuth } from "@/components/auth/auth-provider";
 import { DashboardReadyContext } from "@/components/dashboard/ready-context";
-import { canAccessDashboardPath, dashboardPathFor } from "@/lib/auth";
+import {
+  canAccessDashboardPath,
+  dashboardPathFor,
+} from "@/lib/auth";
 import type { User } from "@/types";
+
+function DashboardFallback() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background">
+      <LoadingSpinner className="size-8 text-primary" />
+      <p className="text-sm text-muted-foreground">
+        Loading dashboard...
+      </p>
+    </div>
+  );
+}
 
 function roleLabel(user: User): string {
   if (user.role === "admin") return "Admin";
   if (user.role === "operator") return "Operator";
   return "Buyer";
 }
-
 
 function navFor(user: User): { href: string; label: string }[] {
   if (user.role === "admin") {
@@ -44,7 +49,7 @@ function navFor(user: User): { href: string; label: string }[] {
       { href: "/dashboard/admin/crops", label: "Crop Management" },
       { href: "/dashboard/admin/batches", label: "Batch Oversight" },
       { href: "/dashboard/admin/users", label: "User Management" },
-      { href: "/dashboard/admin/payments", label: "Payment " },
+      { href: "/dashboard/admin/payments", label: "Payment" },
       { href: "/dashboard/profile", label: "Profile" },
     ];
   }
@@ -67,7 +72,11 @@ function navFor(user: User): { href: string; label: string }[] {
   ];
 }
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+function DashboardShellContent({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const { status, user, logout } = useAuth();
@@ -75,12 +84,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const authenticated = status === "authenticated" && user !== null;
   const allowed =
     authenticated && canAccessDashboardPath(user, pathname);
-  // Session verified AND this role may view the current path.
+
   const ready = authenticated && allowed;
 
-  // Anonymous → login (with return path); wrong role → own home dashboard.
-  // router.replace is idempotent, so repeated effect runs are harmless —
-  // no local "redirecting" flag needed (avoids setState-in-effect).
   useEffect(() => {
     if (status === "anonymous") {
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
@@ -104,12 +110,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <Container className="flex h-16 items-center justify-between gap-3">
           <div className="flex items-center gap-6">
             <Logo />
-            <nav aria-label="Dashboard" className="hidden items-center gap-1 md:flex">
+
+            <nav
+              aria-label="Dashboard"
+              className="hidden items-center gap-1 md:flex"
+            >
               {links.map((link) => {
                 const active =
                   pathname === link.href ||
                   (link.href !== "/dashboard/profile" &&
                     pathname.startsWith(`${link.href}/`));
+
                 return (
                   <Link
                     key={link.href}
@@ -134,13 +145,24 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 <span className="max-w-40 truncate text-sm font-semibold text-heading">
                   {user.name}
                 </span>
-                <Badge tone={user.role === "operator" && !user.isVerified ? "soon" : "open"}>
+
+                <Badge
+                  tone={
+                    user.role === "operator" && !user.isVerified
+                      ? "soon"
+                      : "open"
+                  }
+                >
                   {roleLabel(user)}
-                  {user.role === "operator" && !user.isVerified ? " · Pending" : ""}
+                  {user.role === "operator" && !user.isVerified
+                    ? " · Pending"
+                    : ""}
                 </Badge>
               </span>
             )}
+
             <ThemeToggle />
+
             <Button
               variant="outline"
               size="sm"
@@ -157,7 +179,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           {links.map((link) => {
             const active =
               pathname === link.href ||
-              (link.href !== "/dashboard/profile" && pathname.startsWith(`${link.href}/`));
+              (link.href !== "/dashboard/profile" &&
+                pathname.startsWith(`${link.href}/`));
+
             return (
               <Link
                 key={link.href}
@@ -177,11 +201,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main id="main" className="relative flex-1 py-8">
-        {/* Guard overlay: shown while the boot restore runs or a redirect
-            is in flight, so nothing protected ever paints first. */}
         {!ready && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-background">
             <LoadingSpinner className="size-8 text-primary" />
+
             <p className="text-sm text-muted-foreground">
               {status === "anonymous"
                 ? "Redirecting to sign-in…"
@@ -189,13 +212,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </p>
           </div>
         )}
-        {/* `{children}` stays in the render tree in BOTH states (Next 16
-            instant-navigation validation drops segments a layout omits);
-            it is simply hidden until the session is verified. The pages'
-            data hooks wait for the ready flag below, so a hidden tree
-            never fires an unauthorized request. */}
+
         <DashboardReadyContext.Provider value={ready}>
-          <div className={ready ? undefined : "hidden"}>{children}</div>
+          <div className={ready ? undefined : "hidden"}>
+            {children}
+          </div>
         </DashboardReadyContext.Provider>
       </main>
 
@@ -205,11 +226,27 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             © 2026 KrishiHaat
             {user ? <> — signed in as {user.email}</> : null}
           </span>
-          <Link href="/" className="font-semibold text-primary hover:underline">
+
+          <Link
+            href="/"
+            className="font-semibold text-primary hover:underline"
+          >
             Back to marketplace
           </Link>
         </Container>
       </footer>
     </div>
+  );
+}
+
+export function DashboardShell({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <Suspense fallback={<DashboardFallback />}>
+      <DashboardShellContent>{children}</DashboardShellContent>
+    </Suspense>
   );
 }

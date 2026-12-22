@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { getCrops } from "@/lib/data/crops";
@@ -9,7 +9,6 @@ import { DISTRICTS } from "@/lib/districts";
 import type { Crop } from "@/types";
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
-
 
 const inputClass =
   "mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-heading outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20";
@@ -25,12 +24,19 @@ function getTodayDate() {
 
 export default function CreateBatchPage() {
   const router = useRouter();
+  const harvestDateRef = useRef<HTMLInputElement>(null);
 
   const [crops, setCrops] = useState<Crop[]>([]);
   const [loadingCrops, setLoadingCrops] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  useEffect(() => {
+    if (harvestDateRef.current) {
+      harvestDateRef.current.min = getTodayDate();
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -286,11 +292,11 @@ export default function CreateBatchPage() {
                 </label>
 
                 <input
+                  ref={harvestDateRef}
                   id="harvestDate"
                   name="harvestDate"
                   type="date"
                   required
-                  min={getTodayDate()}
                   className={inputClass}
                 />
               </div>
