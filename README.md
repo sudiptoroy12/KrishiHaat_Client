@@ -32,6 +32,14 @@ src/
 └── types/          # Shared TypeScript types for the 5 collections
 ```
 
+## AI Assistant
+
+`/ai` is the **Harvest Assistant** chat page. It calls **our** backend
+(`POST /api/ai/assistant`) through `lib/api.ts` — the browser never talks to
+Google and no API key exists in this package. Signed-out visitors get a
+sign-in prompt; answers come from the server's live batch/crop data. See
+`server/README.md` → "AI feature" for the API contract and rate limit.
+
 ## Environment
 
 Only `NEXT_PUBLIC_*` variables live in `.env.local` (gitignored). **No secrets
