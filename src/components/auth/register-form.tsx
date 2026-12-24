@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FormField, inputClasses } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,11 @@ import { cn } from "@/lib/utils";
 import { PasswordFeedback } from "@/components/auth/password-feedback";
 import { passwordIsValid } from "@/lib/password";
 import { useAuth } from "@/components/auth/auth-provider";
+import { GoogleButton } from "@/components/auth/google-button";
 import { dashboardPathFor } from "@/lib/auth";
 import { AuthError } from "@/lib/auth-client";
+import { assertImageFile, uploadImage, UploadError } from "@/lib/upload";
+import type { User } from "@/types";
 
 interface RegisterFormProps {
   redirect?: string;
@@ -25,6 +28,7 @@ type Fields = {
   email: string;
   phone: string;
   district: string;
+  address: string;
   farmName: string;
   password: string;
 };
@@ -63,10 +67,12 @@ function validate(f: Fields, accountType: AccountType): Errors {
 
 /**
  * Registration form: personal details, district dropdown (all 64),
- * account type (Buyer / Operator) with a conditional farm-name field and
- * inline password-rule errors. A valid submit creates the REAL account on
- * the existing backend (Better Auth), auto-signs-in via the JWT exchange
- * and redirects by role — new operators always land unverified.
+ * optional address + profile photo (uploaded through the backend to
+ * ImgBB), account type (Buyer / Operator) with a conditional farm-name
+ * field and inline password-rule errors. A valid submit creates the REAL
+ * account on the existing backend (Better Auth), auto-signs-in via the
+ * JWT exchange and redirects by role — new operators always land
+ * unverified. Google sign-up uses the GIS ID-token flow.
  */
 export function RegisterForm({ redirect }: RegisterFormProps) {
   const router = useRouter();
@@ -77,6 +83,7 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
     email: "",
     phone: "",
     district: "",
+    address: "",
     farmName: "",
     password: "",
   });
@@ -84,6 +91,51 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
   const [submitted, setSubmitted] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
+
+  // Profile photo: picked locally, validated immediately, uploaded to
+  // ImgBB on submit — only the returned URL is stored on the account.
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoPreviewRef = useRef<string | null>(null);
+
+  function setPreview(url: string | null) {
+    if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
+    photoPreviewRef.current = url;
+    setPhotoPreview(url);
+  }
+
+  // Revoke the last blob URL when the form unmounts (route change).
+  useEffect(
+    () => () => {
+      if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
+    },
+    []
+  );
+
+  function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null;
+    if (!file) {
+      setPreview(null);
+      setPhotoFile(null);
+      setPhotoError(null);
+      return;
+    }
+    try {
+      assertImageFile(file); // same rules as the server (lib/upload.ts)
+    } catch (err) {
+      setPreview(null);
+      setPhotoFile(null);
+      setPhotoError(
+        err instanceof UploadError ? err.message : "That file can't be used."
+      );
+      e.target.value = ""; // allow re-picking the same file
+      return;
+    }
+    setPreview(URL.createObjectURL(file));
+    setPhotoFile(file);
+    setPhotoError(null);
+  }
 
   const showError = (key: keyof Fields) =>
     (touched[key] || submitted) ? errors[key] : undefined;
@@ -125,6 +177,21 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
 
     setSubmitting(true);
     try {
+      // Upload the photo first; only the hosted URL travels onward.
+      let image: string | undefined;
+      if (photoFile) {
+        try {
+          image = await uploadImage(photoFile);
+        } catch (err) {
+          toast.error(
+            err instanceof UploadError
+              ? err.message
+              : "Photo upload failed. Please try again."
+          );
+          return;
+        }
+      }
+
       const user = await register({
         name: fields.name,
         email: fields.email,
@@ -133,6 +200,8 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
         district: fields.district,
         role: accountType,
         farmName: accountType === "operator" ? fields.farmName : undefined,
+        address: fields.address.trim() || undefined,
+        image,
       });
       toast.success(
         accountType === "operator"
@@ -156,6 +225,12 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function handleGoogleSuccess(user: User) {
+    toast.success(`Welcome, ${user.name}!`);
+    router.push(redirect ?? dashboardPathFor(user));
+    router.refresh();
   }
 
   const typeOptions: { value: AccountType; title: string; body: string; icon: string }[] = [
@@ -184,24 +259,8 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
         </p>
       </div>
 
-      <button
-        type="button"
-        onClick={() =>
-          toast.info("Google sign-up is not available yet.", {
-            description:
-              "Google OAuth is disabled on the backend — email sign-up works today.",
-          })
-        }
-        className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-border bg-surface px-5 text-sm font-semibold text-heading transition-colors hover:border-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus:ring-offset-background"
-      >
-        <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
-          <path fill="#4285F4" d="M23.52 12.27c0-.84-.08-1.65-.22-2.43H12v4.6h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.86c2.26-2.08 3.6-5.15 3.6-8.79Z" />
-          <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.86-3c-1.07.72-2.44 1.14-4.08 1.14-3.13 0-5.78-2.11-6.73-4.96H1.29v3.1A12 12 0 0 0 12 24Z" />
-          <path fill="#FBBC05" d="M5.27 14.27A7.21 7.21 0 0 1 4.9 12c0-.79.14-1.56.37-2.27v-3.1H1.29A12 12 0 0 0 0 12c0 1.93.46 3.75 1.29 5.37l3.98-3.1Z" />
-          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.43-3.43C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.63l3.98 3.1C6.22 6.87 8.87 4.75 12 4.75Z" />
-        </svg>
-        Continue with Google
-      </button>
+      {/* Google (GIS ID-token flow; honest fallback when unconfigured) */}
+      <GoogleButton onSuccess={handleGoogleSuccess} />
 
       <div className="flex items-center gap-3" aria-hidden>
         <span className="h-px grow bg-border" />
@@ -329,6 +388,34 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
           )}
         </FormField>
 
+        {/* Optional address — captured at sign-up, editable later in Profile */}
+        <FormField
+          label={accountType === "operator" ? "Farm address" : "Delivery address"}
+          error={showError("address")}
+          hint={
+            accountType === "operator"
+              ? "Optional — where buyers can reach your farm."
+              : "Optional — where your harvest batches will be delivered."
+          }
+        >
+          {(id) => (
+            <input
+              id={id}
+              type="text"
+              autoComplete="street-address"
+              value={fields.address}
+              onChange={(e) => update("address", e.target.value)}
+              onBlur={() => blur("address")}
+              placeholder={
+                accountType === "operator"
+                  ? "Village / road, district"
+                  : "House, road, area, district"
+              }
+              className={inputClasses}
+            />
+          )}
+        </FormField>
+
         {/* Conditional: operators must name their farm */}
         {accountType === "operator" && (
           <FormField
@@ -381,6 +468,61 @@ export function RegisterForm({ redirect }: RegisterFormProps) {
             )}
           </FormField>
           <PasswordFeedback value={fields.password} />
+        </div>
+
+        {/* Profile photo (optional) — uploaded to ImgBB on submit */}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold text-heading">
+            Profile photo
+          </span>
+          <div className="flex items-center gap-4">
+            <div className="size-16 shrink-0 overflow-hidden rounded-full border border-border bg-muted">
+              {photoPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={photoPreview}
+                  alt="Selected profile photo preview"
+                  className="size-full object-cover"
+                />
+              ) : (
+                <span
+                  aria-hidden
+                  className="flex size-full items-center justify-center text-2xl"
+                >
+                  👤
+                </span>
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <label
+                htmlFor="register-photo"
+                className="inline-flex w-fit cursor-pointer items-center rounded-lg border border-border bg-surface px-3.5 py-2 text-sm font-semibold text-heading transition-colors hover:border-primary hover:bg-muted focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-background"
+              >
+                Choose photo
+              </label>
+              <input
+                id="register-photo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                className="sr-only"
+                onChange={handlePhotoChange}
+                aria-describedby="register-photo-hint"
+              />
+              <p
+                id="register-photo-hint"
+                className="truncate text-xs text-muted-foreground"
+              >
+                {photoFile
+                  ? photoFile.name
+                  : "Optional — JPEG, PNG or WebP up to 10MB."}
+              </p>
+              {photoError && (
+                <p role="alert" className="text-xs font-medium text-danger">
+                  {photoError}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
 
         <Button

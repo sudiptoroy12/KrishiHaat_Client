@@ -127,6 +127,10 @@ export interface RegisterInput {
   /** Self-selected at sign-up; the backend forces user|operator only. */
   role: Extract<Role, "user" | "operator">;
   farmName?: string;
+  /** Optional delivery/farm address captured at sign-up. */
+  address?: string;
+  /** ImgBB URL from POST /api/uploads/image — never raw image bytes. */
+  image?: string;
 }
 
 /**
@@ -144,6 +148,40 @@ export async function login(
   });
   if (error) throw toAuthError(error);
   if (!data?.token) throw new AuthError("Sign-in failed — no session returned.");
+
+  const exchange = await exchangeSession(data.token);
+  writeStoredAuth({
+    token: exchange.token,
+    sessionToken: data.token,
+    user: exchange.user,
+  });
+  return exchange.user;
+}
+
+/**
+ * Sign in with Google.
+ *
+ * The browser obtains a Google ID token (Google Identity Services), then
+ * Better Auth VERIFIES it server-side (JWKS) and creates/links the account
+ * — same users collection, same databaseHooks (role forced to user|operator
+ * on sign-up; existing accounts keep their role and profile because
+ * account linking only adds an `accounts` row). The response body carries
+ * the session token (bearer plugin, credentials:"omit"), which goes through
+ * the exact same POST /api/auth/token exchange as email/password.
+ *
+ * No OAuth secret ever reaches the browser: only the public client ID.
+ */
+export async function signInWithGoogle(idToken: string): Promise<User> {
+  const { data, error } = await authClient.signIn.social({
+    provider: "google",
+    idToken: { token: idToken },
+  });
+  if (error) throw toAuthError(error);
+  // The response is a union: {redirect, url} (redirect flow) or
+  // {redirect:false, token, user} (idToken flow) — narrow with `in`.
+  if (!data || !("token" in data) || !data.token) {
+    throw new AuthError("Google sign-in failed — no session returned.");
+  }
 
   const exchange = await exchangeSession(data.token);
   writeStoredAuth({
@@ -173,6 +211,8 @@ export async function register(input: RegisterInput): Promise<User> {
     ...(input.role === "operator" && input.farmName
       ? { farmName: input.farmName.trim() }
       : {}),
+    ...(input.address ? { address: input.address.trim() } : {}),
+    ...(input.image ? { image: input.image } : {}),
   } as SignUpBody;
 
   const { data, error } = await authClient.signUp.email(payload);

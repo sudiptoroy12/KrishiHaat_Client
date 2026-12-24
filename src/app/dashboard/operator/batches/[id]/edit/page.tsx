@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 
 import { api } from "@/lib/api";
 import { getCrops } from "@/lib/data/crops";
 import { DISTRICTS } from "@/lib/districts";
+import { assertImageFile, uploadImage, UploadError } from "@/lib/upload";
 import type { Batch, Crop } from "@/types";
 
 import { Container } from "@/components/ui/container";
@@ -61,6 +62,47 @@ const [formOverrides, setFormOverrides] =
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
+  // A newly staged photo REPLACES the current image URL on save: it is
+  // uploaded to ImgBB first and only the returned URL is stored.
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState("");
+  // Remember WHICH src failed to load — deriving "broken" from it means a
+  // new src is tried again without any state-reset effect.
+  const [brokenPreviewSrc, setBrokenPreviewSrc] = useState<string | null>(null);
+  const photoPreviewRef = useRef<string | null>(null);
+
+  function setStagedPreview(url: string | null) {
+    if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
+    photoPreviewRef.current = url;
+    setPhotoPreview(url);
+  }
+
+  // Revoke the staged blob URL when the page unmounts.
+  useEffect(
+    () => () => {
+      if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
+    },
+    []
+  );
+
+  function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) return;
+    try {
+      assertImageFile(file); // same rules as the server (lib/upload.ts)
+    } catch (err) {
+      setPhotoError(
+        err instanceof UploadError ? err.message : "That file can't be used."
+      );
+      event.target.value = ""; // allow re-picking the same file
+      return;
+    }
+    setStagedPreview(URL.createObjectURL(file));
+    setPendingPhoto(file);
+    setPhotoError("");
+  }
+
   const fetchBatch = useCallback(
     () => api.get<BatchResponse>(`/batches/${batchId}`),
     [batchId],
@@ -115,6 +157,11 @@ const [formOverrides, setFormOverrides] =
   ...formOverrides,
 };
 
+  // Preview: the staged blob wins; otherwise the stored image URL.
+  const previewSrc = photoPreview ?? form.image.trim();
+  const previewBroken =
+    brokenPreviewSrc !== null && brokenPreviewSrc === previewSrc;
+
 
  function updateField(field: keyof BatchFormValues, value: string) {
   setFormOverrides((current) => ({
@@ -157,11 +204,16 @@ const [formOverrides, setFormOverrides] =
       return;
     }
 
+    const pastedImageUrl = form.image.trim();
+    if (!pendingPhoto && !pastedImageUrl) {
+      setSaveError("Add a batch photo — upload a file or paste an image URL.");
+      return;
+    }
+
     const payload = {
       cropId: form.cropId,
       title: form.title.trim(),
       description: form.description.trim(),
-      image: form.image.trim(),
       district: form.district,
       harvestDate: form.harvestDate,
       totalKg,
@@ -173,8 +225,14 @@ const [formOverrides, setFormOverrides] =
     try {
       setSaving(true);
 
-      await api.patch(`/batches/${batchId}`, payload);
+      // A staged photo is hosted first; only the ImgBB URL is stored.
+      const image = pendingPhoto
+        ? await uploadImage(pendingPhoto)
+        : pastedImageUrl;
+      await api.patch(`/batches/${batchId}`, { ...payload, image });
 
+      setPendingPhoto(null);
+      setStagedPreview(null);
       router.push("/dashboard/operator/batches");
       router.refresh();
     } catch (err) {
@@ -344,18 +402,77 @@ const [formOverrides, setFormOverrides] =
           </div>
 
           <div>
+            <span className={labelClass}>Batch photo</span>
+
+            <div className="mb-3 flex items-center gap-4">
+              <div className="relative size-20 shrink-0 overflow-hidden rounded-xl border border-border bg-background">
+                {previewSrc && !previewBroken ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={previewSrc}
+                    alt="Batch photo preview"
+                    className="size-full object-cover"
+                    onError={() => setBrokenPreviewSrc(previewSrc)}
+                  />
+                ) : (
+                  <span
+                    aria-hidden
+                    className="flex size-full items-center justify-center text-2xl"
+                  >
+                    🌾
+                  </span>
+                )}
+              </div>
+
+              <div className="flex min-w-0 flex-col gap-1">
+                <label
+                  htmlFor="image-file"
+                  className="inline-flex w-fit cursor-pointer items-center rounded-lg border border-border bg-surface px-3.5 py-2 text-sm font-semibold text-foreground transition-colors hover:border-primary hover:bg-muted focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-background"
+                >
+                  Choose new photo
+                </label>
+                <input
+                  id="image-file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  className="sr-only"
+                  onChange={handleImageChange}
+                  aria-describedby="image-file-hint"
+                />
+                <p
+                  id="image-file-hint"
+                  className="truncate text-xs text-muted-foreground"
+                >
+                  {pendingPhoto
+                    ? pendingPhoto.name
+                    : "JPEG, PNG or WebP up to 10MB — hosted on ImgBB."}
+                </p>
+              </div>
+            </div>
+
+            {photoError && (
+              <p role="alert" className="mb-2 text-xs font-medium text-danger">
+                {photoError}
+              </p>
+            )}
+
             <label htmlFor="image" className={labelClass}>
               Image URL
             </label>
             <input
               id="image"
               type="url"
-              required
+              required={!pendingPhoto}
               value={form.image}
               onChange={(event) => updateField("image", event.target.value)}
               className={fieldClass}
               placeholder="https://example.com/image.jpg"
             />
+            {pendingPhoto && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                A new photo is staged — it replaces the URL above when you save.
+              </p>
+            )}
           </div>
 
           <div>

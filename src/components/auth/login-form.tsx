@@ -9,8 +9,10 @@ import { Button } from "@/components/ui/button";
 import { PasswordFeedback } from "@/components/auth/password-feedback";
 import { passwordIsValid } from "@/lib/password";
 import { useAuth } from "@/components/auth/auth-provider";
+import { GoogleButton } from "@/components/auth/google-button";
 import { dashboardPathFor } from "@/lib/auth";
 import { AuthError } from "@/lib/auth-client";
+import type { User } from "@/types";
 
 interface LoginFormProps {
   /** Path to return to after a real sign-in (from ?redirect=). */
@@ -36,8 +38,9 @@ function validate(email: string, password: string): Errors {
 /**
  * Sign-in form: inline validation, real email/password authentication
  * against the existing backend (Better Auth → JWT exchange), loading
- * state on submit and role-based redirect afterwards. A Google button is
- * shown but honest — the backend has Google OAuth disabled (no client id).
+ * state on submit and role-based redirect afterwards. The Google button
+ * uses the GIS ID-token flow (see google-button.tsx) and is honest when
+ * NEXT_PUBLIC_GOOGLE_CLIENT_ID is not configured.
  */
 export function LoginForm({ redirect }: LoginFormProps) {
   const router = useRouter();
@@ -79,11 +82,10 @@ export function LoginForm({ redirect }: LoginFormProps) {
     }
   }
 
-  function handleGoogle() {
-    toast.info("Google sign-in is not available yet.", {
-      description:
-        "Google OAuth is disabled on the backend — email sign-in works today.",
-    });
+  function handleGoogleSuccess(user: User) {
+    toast.success(`Welcome back, ${user.name}!`);
+    router.push(redirect ?? dashboardPathFor(user));
+    router.refresh();
   }
 
   return (
@@ -97,32 +99,8 @@ export function LoginForm({ redirect }: LoginFormProps) {
         </p>
       </div>
 
-      {/* Google */}
-      <button
-        type="button"
-        onClick={handleGoogle}
-        className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-border bg-surface px-5 text-sm font-semibold text-heading transition-colors hover:border-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus:ring-offset-background"
-      >
-        <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
-          <path
-            fill="#4285F4"
-            d="M23.52 12.27c0-.84-.08-1.65-.22-2.43H12v4.6h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.86c2.26-2.08 3.6-5.15 3.6-8.79Z"
-          />
-          <path
-            fill="#34A853"
-            d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.86-3c-1.07.72-2.44 1.14-4.08 1.14-3.13 0-5.78-2.11-6.73-4.96H1.29v3.1A12 12 0 0 0 12 24Z"
-          />
-          <path
-            fill="#FBBC05"
-            d="M5.27 14.27A7.21 7.21 0 0 1 4.9 12c0-.79.14-1.56.37-2.27v-3.1H1.29A12 12 0 0 0 0 12c0 1.93.46 3.75 1.29 5.37l3.98-3.1Z"
-          />
-          <path
-            fill="#EA4335"
-            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.43-3.43C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.63l3.98 3.1C6.22 6.87 8.87 4.75 12 4.75Z"
-          />
-        </svg>
-        Continue with Google
-      </button>
+      {/* Google (GIS ID-token flow; honest fallback when unconfigured) */}
+      <GoogleButton onSuccess={handleGoogleSuccess} />
 
       <div className="flex items-center gap-3" aria-hidden>
         <span className="h-px grow bg-border" />

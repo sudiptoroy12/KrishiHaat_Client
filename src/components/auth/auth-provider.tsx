@@ -18,7 +18,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { logout as logoutRequest, login as loginRequest, register as registerRequest, restoreSession, type RegisterInput } from "@/lib/auth";
+import {
+  logout as logoutRequest,
+  login as loginRequest,
+  register as registerRequest,
+  restoreSession,
+  signInWithGoogle as googleSignInRequest,
+  type RegisterInput,
+} from "@/lib/auth";
 import type { User } from "@/types";
 
 export type AuthStatus = "loading" | "authenticated" | "anonymous";
@@ -29,6 +36,8 @@ interface AuthContextValue {
   user: User | null;
   /** Email/password sign-in. Throws AuthError with the server's message. */
   login: (email: string, password: string) => Promise<User>;
+  /** Google sign-in from a GIS ID token. Throws AuthError. */
+  loginWithGoogle: (idToken: string) => Promise<User>;
   /** Buyer/operator registration + auto sign-in. Throws AuthError. */
   register: (input: RegisterInput) => Promise<User>;
   /** Clears local + server session and resets state to anonymous. */
@@ -73,6 +82,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return next;
   }, []);
 
+  const loginWithGoogle = useCallback(async (idToken: string) => {
+    const next = await googleSignInRequest(idToken);
+    if (mounted.current) {
+      setUser(next);
+      setStatus("authenticated");
+    }
+    return next;
+  }, []);
+
   const register = useCallback(async (input: RegisterInput) => {
     const next = await registerRequest(input);
     if (mounted.current) {
@@ -91,8 +109,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, login, register, logout }),
-    [status, user, login, register, logout]
+    () => ({ status, user, login, loginWithGoogle, register, logout }),
+    [status, user, login, loginWithGoogle, register, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

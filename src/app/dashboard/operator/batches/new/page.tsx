@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { getCrops } from "@/lib/data/crops";
 import { DISTRICTS } from "@/lib/districts";
+import { assertImageFile, uploadImage, UploadError } from "@/lib/upload";
 import type { Crop } from "@/types";
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,51 @@ export default function CreateBatchPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  // Batch photo: pick a file (validated immediately) or paste a URL. A
+  // picked file is uploaded to ImgBB on submit — only its URL is stored.
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imageError, setImageError] = useState("");
+  const imagePreviewRef = useRef<string | null>(null);
+
+  function setPhotoPreview(url: string | null) {
+    if (imagePreviewRef.current) URL.revokeObjectURL(imagePreviewRef.current);
+    imagePreviewRef.current = url;
+    setImagePreview(url);
+  }
+
+  // Revoke the staged blob URL when the page unmounts.
+  useEffect(
+    () => () => {
+      if (imagePreviewRef.current) URL.revokeObjectURL(imagePreviewRef.current);
+    },
+    []
+  );
+
+  function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) {
+      setPhotoPreview(null);
+      setImageFile(null);
+      setImageError("");
+      return;
+    }
+    try {
+      assertImageFile(file); // same rules as the server (lib/upload.ts)
+    } catch (err) {
+      setPhotoPreview(null);
+      setImageFile(null);
+      setImageError(
+        err instanceof UploadError ? err.message : "That file can't be used."
+      );
+      event.target.value = ""; // allow re-picking the same file
+      return;
+    }
+    setPhotoPreview(URL.createObjectURL(file));
+    setImageFile(file);
+    setImageError("");
+  }
 
   useEffect(() => {
     if (harvestDateRef.current) {
@@ -72,12 +118,21 @@ export default function CreateBatchPage() {
     setSuccess("");
 
     const formData = new FormData(event.currentTarget);
+    const pastedImageUrl = String(formData.get("image") || "").trim();
+
+    if (!imageFile && !pastedImageUrl) {
+      setError("Add a batch photo — upload a file or paste an image URL.");
+      return;
+    }
+    if (imageFile && pastedImageUrl) {
+      setError("Keep either the uploaded photo or the URL — not both.");
+      return;
+    }
 
     const payload = {
       cropId: String(formData.get("cropId") || ""),
       title: String(formData.get("title") || "").trim(),
       description: String(formData.get("description") || "").trim(),
-      image: String(formData.get("image") || "").trim(),
       district: String(formData.get("district") || ""),
       harvestDate: String(formData.get("harvestDate") || ""),
       totalKg: Number(formData.get("totalKg")),
@@ -99,7 +154,9 @@ export default function CreateBatchPage() {
     try {
       setSubmitting(true);
 
-      await api.post("/batches", payload);
+      // A picked file is hosted first; only the ImgBB URL is stored.
+      const image = imageFile ? await uploadImage(imageFile) : pastedImageUrl;
+      await api.post("/batches", { ...payload, image });
 
       setSuccess("Your batch was created successfully.");
 
@@ -224,18 +281,75 @@ export default function CreateBatchPage() {
               </div>
 
               <div className="sm:col-span-2">
+                <span className="text-sm font-medium text-heading">
+                  Batch photo *
+                </span>
+
+                <div className="mt-2 flex items-center gap-4">
+                  <div className="relative size-20 shrink-0 overflow-hidden rounded-xl border border-border bg-muted">
+                    {imagePreview ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={imagePreview}
+                        alt="Selected batch photo preview"
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden
+                        className="flex size-full items-center justify-center text-2xl"
+                      >
+                        🌾
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <label
+                      htmlFor="image-file"
+                      className="inline-flex w-fit cursor-pointer items-center rounded-lg border border-border bg-surface px-3.5 py-2 text-sm font-semibold text-heading transition-colors hover:border-primary hover:bg-muted focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-background"
+                    >
+                      Choose photo
+                    </label>
+                    <input
+                      id="image-file"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                      className="sr-only"
+                      onChange={handleImageChange}
+                      aria-describedby="image-file-hint"
+                    />
+                    <p
+                      id="image-file-hint"
+                      className="truncate text-xs text-muted-foreground"
+                    >
+                      {imageFile
+                        ? imageFile.name
+                        : "JPEG, PNG or WebP up to 10MB — hosted on ImgBB."}
+                    </p>
+                  </div>
+                </div>
+
+                {imageError && (
+                  <p
+                    role="alert"
+                    className="mt-2 text-xs font-medium text-danger"
+                  >
+                    {imageError}
+                  </p>
+                )}
+
                 <label
                   htmlFor="image"
-                  className="text-sm font-medium text-heading"
+                  className="mt-4 block text-sm font-medium text-heading"
                 >
-                  Image URL *
+                  …or paste an image URL
                 </label>
 
                 <input
                   id="image"
                   name="image"
                   type="url"
-                  required
                   placeholder="https://example.com/your-harvest-image.jpg"
                   className={inputClass}
                 />

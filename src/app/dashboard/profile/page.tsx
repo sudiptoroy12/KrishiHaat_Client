@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -12,6 +12,7 @@ import { FetchError } from "@/components/dashboard/fetch-error";
 import { Container } from "@/components/ui/container";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { assertImageFile, uploadImage, UploadError } from "@/lib/upload";
 import type { User } from "@/types";
 
 interface ProfileForm {
@@ -55,6 +56,52 @@ export default function ProfilePage() {
 
   const user = profile.data?.user ?? sessionUser;
 
+  // A newly picked photo is STAGED like every other edit here: it only
+  // reaches the server when Save Changes runs (upload → ImgBB URL →
+  // PATCH /profile). Only the URL is ever stored, never the bytes.
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  // Remember WHICH src failed to load — deriving "broken" from it means a
+  // new src (fresh upload / reload) is tried again without any
+  // state-reset effect.
+  const [brokenAvatarSrc, setBrokenAvatarSrc] = useState<string | null>(null);
+  const photoPreviewRef = useRef<string | null>(null);
+
+  function setPreview(url: string | null) {
+    if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
+    photoPreviewRef.current = url;
+    setPhotoPreview(url);
+  }
+
+  // Revoke the staged blob URL when the page unmounts.
+  useEffect(
+    () => () => {
+      if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
+    },
+    []
+  );
+
+  const avatarSrc = photoPreview ?? user?.image ?? "";
+  const avatarBroken = brokenAvatarSrc !== null && brokenAvatarSrc === avatarSrc;
+
+  function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) return;
+    try {
+      assertImageFile(file); // same rules as the server (lib/upload.ts)
+    } catch (err) {
+      setMessageType("error");
+      setMessage(
+        err instanceof UploadError ? err.message : "That file can't be used."
+      );
+      event.target.value = "";
+      return;
+    }
+    setPreview(URL.createObjectURL(file));
+    setPendingPhoto(file);
+    setMessage("");
+  }
+
   const formValues: ProfileForm = {
     name: user?.name ?? "",
     phone: user?.phone ?? "",
@@ -80,16 +127,35 @@ export default function ProfilePage() {
     setMessage("");
 
     try {
-      const payload: ProfileForm = {
+      // Stage 1: host a picked photo (if any) and keep only its URL.
+      let image: string | undefined;
+      if (pendingPhoto) {
+        try {
+          image = await uploadImage(pendingPhoto);
+        } catch (err) {
+          setMessageType("error");
+          setMessage(
+            err instanceof UploadError
+              ? err.message
+              : "Photo upload failed. Please try again."
+          );
+          return;
+        }
+      }
+
+      const payload: ProfileForm & { image?: string } = {
         name: formValues.name.trim(),
         phone: formValues.phone.trim(),
         district: formValues.district,
         address: formValues.address.trim(),
         farmName: formValues.farmName.trim(),
+        ...(image ? { image } : {}),
       };
 
       await api.patch<{ user: User }>("/profile", payload);
 
+      setPendingPhoto(null);
+      setPreview(null);
       setOverrides({});
       setMessageType("success");
       setMessage("Your profile has been updated successfully.");
@@ -108,6 +174,8 @@ export default function ProfilePage() {
 
   function handleCancel() {
     setOverrides({});
+    setPendingPhoto(null);
+    setPreview(null);
     setMessage("");
   }
 
@@ -141,15 +209,24 @@ export default function ProfilePage() {
 
         {user && !profile.loading && (
           <>
-            <div className="flex items-center gap-4 border-b border-border pb-5">
+            <div className="flex flex-wrap items-center gap-4 border-b border-border pb-5">
               <span
                 aria-hidden
-                className="grid size-14 place-items-center rounded-full bg-primary/15 text-xl font-bold text-primary"
+                className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/15 text-xl font-bold text-primary"
               >
                 {user.name.charAt(0).toUpperCase()}
+                {avatarSrc && !avatarBroken && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatarSrc}
+                    alt=""
+                    className="absolute inset-0 size-full object-cover"
+                    onError={() => setBrokenAvatarSrc(avatarSrc)}
+                  />
+                )}
               </span>
 
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-lg font-semibold text-heading">
                   {user.name}
                 </p>
@@ -176,7 +253,28 @@ export default function ProfilePage() {
                   )}
                 </div>
               </div>
+
+              <label
+                htmlFor="profile-photo"
+                className="shrink-0 cursor-pointer rounded-lg border border-border bg-surface px-3.5 py-2 text-sm font-medium text-heading transition-colors hover:border-primary hover:bg-muted focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-background"
+              >
+                {pendingPhoto ? "Change photo" : user.image ? "Update photo" : "Add photo"}
+                <input
+                  id="profile-photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  className="sr-only"
+                  onChange={handlePhotoChange}
+                />
+              </label>
             </div>
+
+            {pendingPhoto && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                New photo staged — it uploads when you press{" "}
+                <span className="font-semibold text-heading">Save Changes</span>.
+              </p>
+            )}
 
             <form onSubmit={handleSubmit} className="mt-5">
               <div className="grid gap-5 sm:grid-cols-2">
@@ -303,7 +401,10 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={handleCancel}
-                  disabled={saving || Object.keys(overrides).length === 0}
+                  disabled={
+                    saving ||
+                    (Object.keys(overrides).length === 0 && !pendingPhoto)
+                  }
                   className="rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-heading transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Reset
