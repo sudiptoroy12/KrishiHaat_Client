@@ -59,7 +59,18 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
       cache: cache ?? "no-store",
     });
-  } catch {
+  } catch (err) {
+    // AbortSignal.timeout() / cancellation reject with a named DOMException
+    // (TimeoutError / AbortError). Surface them as their own honest message
+    // instead of the generic network-failure text, so callers (e.g. the
+    // /ai chat) can tell "server too slow" apart from "server unreachable".
+    const name = (err as { name?: string } | null)?.name;
+    if (name === "TimeoutError" || name === "AbortError") {
+      throw new ApiError(
+        "Request timed out — the server took too long to respond. Please try again.",
+        0
+      );
+    }
     throw new ApiError("Network error — could not reach the server", 0);
   }
 

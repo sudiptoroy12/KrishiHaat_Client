@@ -28,6 +28,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 /** Mirrors the server's requireString(..., { max: 2000 }) cap. */
 const MAX_MESSAGE = 2000;
 
+/**
+ * Client-side safety net for this conversation only. The server bounds each
+ * Gemini attempt (10s) and retries up to 3 times (~31s worst case), so 40s
+ * guarantees this promise always settles — the thinking dots can never hang
+ * forever even if the server itself becomes unreachable mid-request.
+ */
+const REQUEST_TIMEOUT_MS = 40_000;
+
 interface ChatMessage {
   id: number;
   role: "user" | "assistant";
@@ -77,9 +85,11 @@ export function AssistantChat() {
     ]);
 
     try {
-      const data = await api.post<{ reply: string }>("/ai/assistant", {
-        message: body,
-      });
+      const data = await api.post<{ reply: string }>(
+        "/ai/assistant",
+        { message: body },
+        { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }
+      );
       setMessages((prev) => [
         ...prev,
         { id: nextId++, role: "assistant", text: data.reply },
