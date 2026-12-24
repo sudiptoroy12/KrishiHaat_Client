@@ -92,6 +92,12 @@ async function exchangeSession(sessionToken: string): Promise<ExchangeResponse> 
         Authorization: `Bearer ${sessionToken}`,
       },
       cache: "no-store",
+      // Bounds the app-boot restore: without it a hung exchange leaves
+      // authStatus "loading" forever and every guarded page (incl. /ai)
+      // would show its skeleton indefinitely. On timeout the catch below
+      // becomes a network ApiError and restoreSession settles as
+      // "unverified" - the stored session is kept, never logged out.
+      signal: AbortSignal.timeout(15_000),
     });
   } catch {
     throw new ApiError("Network error — could not reach the server", 0);
@@ -260,6 +266,9 @@ async function apiProfile(): Promise<{ user: User }> {
         ? { Authorization: `Bearer ${stored.token}` }
         : {},
       cache: "no-store",
+      // Same boot-time bound as exchangeSession: the restore path must
+      // always settle so authStatus leaves "loading" (see restoreSession).
+      signal: AbortSignal.timeout(15_000),
     });
   } catch {
     throw new ApiError("Network error — could not reach the server", 0);
