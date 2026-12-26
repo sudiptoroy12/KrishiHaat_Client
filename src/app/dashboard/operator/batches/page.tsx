@@ -8,6 +8,7 @@ import {
   PackageCheck,
   LoaderCircle,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import { api } from "@/lib/api";
 import { formatBDT, formatDate } from "@/lib/format";
@@ -165,8 +166,8 @@ function BatchManagementCard({
 }) {
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState("");
-  const [pendingStatus, setPendingStatus] = useState<
-    "dispatched" | "delivered" | "cancelled" | null
+  const [pendingAction, setPendingAction] = useState<
+    "dispatched" | "delivered" | "cancelled" | "delete" | null
   >(null);
 
   const statusMeta = STATUS_META[batch.status];
@@ -193,20 +194,38 @@ function BatchManagementCard({
       confirmLabel: "Yes, Cancel Batch",
       confirmVariant: "danger" as const,
     },
+    delete: {
+      title: "Delete This Batch?",
+      description:
+        "This permanently removes the batch and its listing. Buyers will no longer be able to view or order it, and this cannot be undone. Batches with active orders cannot be deleted.",
+      confirmLabel: "Yes, Delete Batch",
+      confirmVariant: "danger" as const,
+    },
   };
 
-  async function confirmStatusChange() {
-    if (!pendingStatus || saving) return;
+  async function confirmPendingAction() {
+    // Guard against duplicate requests: ignore while a call is in flight.
+    if (!pendingAction || saving) return;
 
     setSaving(true);
     setActionError("");
 
     try {
+      if (pendingAction === "delete") {
+        // Backend enforces the rules (owner operator, no active orders);
+        // a 409/403 surfaces below as the server's own message.
+        await api.delete(`/batches/${batch._id}`);
+        setPendingAction(null);
+        toast.success(`"${batch.title}" was deleted.`);
+        onUpdated();
+        return;
+      }
+
       await api.patch(`/batches/${batch._id}/status`, {
-        status: pendingStatus,
+        status: pendingAction,
       });
 
-      setPendingStatus(null);
+      setPendingAction(null);
       onUpdated();
     } catch (error) {
       setActionError(
@@ -324,7 +343,9 @@ function BatchManagementCard({
 
           {saving && (
             <p className="mt-3 text-sm text-muted-foreground">
-              Updating batch status...
+              {pendingAction === "delete"
+                ? "Deleting batch..."
+                : "Updating batch status..."}
             </p>
           )}
 
@@ -336,7 +357,7 @@ function BatchManagementCard({
                   disabled={saving}
                   onClick={() => {
                     setActionError("");
-                    setPendingStatus("dispatched");
+                    setPendingAction("dispatched");
                   }}
                 >
                   Mark Dispatched
@@ -348,7 +369,7 @@ function BatchManagementCard({
                   disabled={saving}
                   onClick={() => {
                     setActionError("");
-                    setPendingStatus("cancelled");
+                    setPendingAction("cancelled");
                   }}
                 >
                   Cancel Batch
@@ -362,7 +383,7 @@ function BatchManagementCard({
                 disabled={saving}
                 onClick={() => {
                   setActionError("");
-                  setPendingStatus("delivered");
+                  setPendingAction("delivered");
                 }}
               >
                 Mark Delivered
@@ -395,16 +416,28 @@ function BatchManagementCard({
               >
                 View Orders
               </Button>
+
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={saving}
+                onClick={() => {
+                  setActionError("");
+                  setPendingAction("delete");
+                }}
+              >
+                Delete
+              </Button>
             </div>
           </div>
         </div>
       </article>
 
-      {pendingStatus && (
+      {pendingAction && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
           onClick={() => {
-            if (!saving) setPendingStatus(null);
+            if (!saving) setPendingAction(null);
           }}
         >
           <div
@@ -418,12 +451,13 @@ function BatchManagementCard({
             <div className="mb-5 flex items-center gap-3">
               <div
                 className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${
-                  pendingStatus === "cancelled"
+                  pendingAction === "cancelled" || pendingAction === "delete"
                     ? "bg-destructive/10 text-destructive"
                     : "bg-primary/10 text-primary"
                 }`}
               >
-                {pendingStatus === "cancelled" ? (
+                {pendingAction === "cancelled" ||
+                pendingAction === "delete" ? (
                   <AlertTriangle className="h-6 w-6" />
                 ) : (
                   <PackageCheck className="h-6 w-6" />
@@ -435,7 +469,7 @@ function BatchManagementCard({
                   id="batch-confirm-title"
                   className="text-lg font-semibold text-foreground"
                 >
-                  {confirmationContent[pendingStatus].title}
+                  {confirmationContent[pendingAction].title}
                 </h3>
 
                 <p className="text-xs text-muted-foreground">
@@ -448,14 +482,15 @@ function BatchManagementCard({
               id="batch-confirm-description"
               className="text-sm leading-6 text-muted-foreground"
             >
-              {confirmationContent[pendingStatus].description}
+              {confirmationContent[pendingAction].description}
             </p>
 
-            {pendingStatus === "cancelled" && (
+            {(pendingAction === "cancelled" || pendingAction === "delete") && (
               <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/5 p-3">
                 <p className="text-xs leading-5 text-destructive">
-                  Please review the related orders and payment statuses
-                  before confirming this action.
+                  {pendingAction === "delete"
+                    ? "This cannot be undone. Batches with active orders cannot be deleted."
+                    : "Please review the related orders and payment statuses before confirming this action."}
                 </p>
               </div>
             )}
@@ -464,15 +499,15 @@ function BatchManagementCard({
               <Button
                 variant="outline"
                 disabled={saving}
-                onClick={() => setPendingStatus(null)}
+                onClick={() => setPendingAction(null)}
               >
                 Go Back
               </Button>
 
               <Button
-                variant={confirmationContent[pendingStatus].confirmVariant}
+                variant={confirmationContent[pendingAction].confirmVariant}
                 disabled={saving}
-                onClick={confirmStatusChange}
+                onClick={confirmPendingAction}
               >
                 {saving ? (
                   <>
@@ -480,7 +515,7 @@ function BatchManagementCard({
                     Processing...
                   </>
                 ) : (
-                  confirmationContent[pendingStatus].confirmLabel
+                  confirmationContent[pendingAction].confirmLabel
                 )}
               </Button>
             </div>
