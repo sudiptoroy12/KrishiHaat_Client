@@ -43,4 +43,4 @@ sign-in prompt; answers come from the server's live batch/crop data. See
 ## Environment
 
 Only `NEXT_PUBLIC_*` variables live in `.env.local` (gitignored). **No secrets
-in the client** — Gemini, SSLCommerz and JWT keys stay on the Express server.
+in the client** — Gemini, Stripe and JWT keys stay on the Express server.
