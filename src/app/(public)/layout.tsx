@@ -6,7 +6,8 @@ import { Footer } from "@/components/layout/footer";
 /**
  * Public marketing shell (route group — the folder name never appears in
  * the URL): sticky navbar + main content + responsive footer.
- * Auth backend and avatar dropdown arrive in a later phase.
+ * The navbar owns the auth area: Login/Register while signed out, an
+ * avatar account dropdown (Dashboard / Profile / Sign out) while signed in.
  */
 export default function PublicLayout({
   children,
