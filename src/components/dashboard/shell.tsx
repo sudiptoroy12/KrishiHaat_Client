@@ -68,6 +68,8 @@ function navFor(user: User): { href: string; label: string }[] {
 
   return [
     { href: "/dashboard/user", label: "Overview" },
+    { href: "/dashboard/user/orders", label: "My Orders" },
+    { href: "/dashboard/user/payments", label: "Payment History" },
     { href: "/dashboard/profile", label: "Profile" },
   ];
 }

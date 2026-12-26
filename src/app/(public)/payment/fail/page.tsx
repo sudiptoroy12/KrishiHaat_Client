@@ -22,7 +22,7 @@ export default function PaymentFailPage() {
           title="Payment didn't go through"
           description="Your checkout could not be completed, so no payment was captured for this order. You can try again from the batch page or pick a different harvest batch."
           primary={{ label: "Browse harvest batches", href: "/batches" }}
-          secondary={{ label: "View my orders", href: "/dashboard/user" }}
+          secondary={{ label: "View my orders", href: "/dashboard/user/orders" }}
           note="If you were charged for any reason, it will appear in your orders once verified — our support team can help from there."
         />
       </Container>

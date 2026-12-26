@@ -17,7 +17,7 @@ export default function PaymentCancelPage() {
           title="Checkout cancelled"
           description="You closed the payment page before finishing, so no money left your account. Any unfinished checkout expires on its own — you can simply start again whenever you're ready."
           primary={{ label: "Continue browsing", href: "/batches" }}
-          secondary={{ label: "View my orders", href: "/dashboard/user" }}
+          secondary={{ label: "View my orders", href: "/dashboard/user/orders" }}
           note="Your kilograms are only reserved once the payment is confirmed."
         />
       </Container>

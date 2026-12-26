@@ -38,7 +38,7 @@ const STATUS_TONE: Record<OrderStatus, BadgeTone> = {
   dispatched: "info",
   delivered: "closed",
   failed: "danger",
-  cancelled: "danger",
+  cancelled: "neutral",
 };
 
 export default function UserDashboardPage() {
@@ -68,7 +68,10 @@ export default function UserDashboardPage() {
           Your orders and purchases, calculated by the KrishiHaat API.
         </p>
 
-        <div className="mt-4">
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Button href="/dashboard/user/orders" variant="primary" size="md">
+            My Orders
+          </Button>
           <Button
             href="/dashboard/user/payments"
             variant="outline"

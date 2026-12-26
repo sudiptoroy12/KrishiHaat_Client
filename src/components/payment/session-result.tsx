@@ -122,7 +122,7 @@ function OrderSummary({ order }: { order: Order }) {
 function OrderLinks({ batchId }: { batchId?: string }) {
   return (
     <div className="flex flex-col gap-2.5 sm:flex-row">
-      <Button href="/dashboard/user" variant="primary" size="md">
+      <Button href="/dashboard/user/orders" variant="primary" size="md">
         View my orders
       </Button>
       {batchId ? (
