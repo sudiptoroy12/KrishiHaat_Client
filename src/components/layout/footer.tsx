@@ -1,6 +1,18 @@
 import Link from "next/link";
+import { MapPin } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { Logo } from "@/components/layout/logo";
+
+/**
+ * Contact details — only information that already exists in the project:
+ * the email is this repo's git committer address (both client & server
+ * history); the location matches the footer's "Grown in Bangladesh".
+ * No phone number exists anywhere valid, so none is shown.
+ */
+const CONTACT = {
+  email: "sudipto1294@gmail.com",
+  location: "Bangladesh",
+} as const;
 
 const PLATFORM_LINKS = [
   { href: "/", label: "Home" },
@@ -47,6 +59,30 @@ function Column({
   );
 }
 
+function ContactColumn() {
+  return (
+    <div className="flex flex-col gap-2.5">
+      <h3 className="text-sm font-bold tracking-wider text-heading uppercase">
+        Contact
+      </h3>
+      {/* Clickable email (mailto:) and plain-text location. */}
+      <a
+        href={`mailto:${CONTACT.email}`}
+        className="w-fit break-all text-sm text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        {CONTACT.email}
+      </a>
+      <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+        <MapPin
+          aria-hidden
+          className="mt-0.5 size-4 shrink-0 text-primary"
+        />
+        {CONTACT.location}
+      </p>
+    </div>
+  );
+}
+
 function SocialLink({
   href,
   label,
@@ -70,7 +106,7 @@ function SocialLink({
   );
 }
 
-/** Responsive public footer — brand, sitemap columns and social (X first). */
+/** Responsive public footer — brand, contact, sitemap columns and social (X first). */
 export function Footer() {
   return (
     <footer className="relative mt-auto border-t border-border bg-surface">
@@ -80,7 +116,7 @@ export function Footer() {
         className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent to-transparent"
       />
 
-      <Container className="grid grid-cols-2 gap-10 py-12 md:grid-cols-5 md:py-16">
+      <Container className="grid grid-cols-2 gap-10 py-12 md:grid-cols-6 md:py-16">
         <div className="col-span-2 flex flex-col gap-4 md:col-span-2">
           <Logo />
           <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
@@ -108,6 +144,7 @@ export function Footer() {
         <Column title="Platform" links={PLATFORM_LINKS} />
         <Column title="Account" links={ACCOUNT_LINKS} />
         <Column title="Harvest" links={HARVEST_LINKS} />
+        <ContactColumn />
       </Container>
 
       <div className="border-t border-border">

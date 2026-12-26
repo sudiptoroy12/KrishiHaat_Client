@@ -21,8 +21,9 @@ interface HeroProps {
 }
 
 /**
- * Homepage hero: editorial headline with a gold brush underline, two CTAs
- * and an image composition with floating cards. Everything animates in on
+ * Homepage hero: editorial headline with a gold brush underline, three CTAs
+ * (Browse batches / Sell Your Harvest / How it works) and an image
+ * composition with floating cards. Everything animates in on
  * load (staggered) and honors prefers-reduced-motion. The floating cards
  * render the live `featured` batch (title, price, stock); they hide when
  * there is no open batch to show.
@@ -103,6 +104,9 @@ export function Hero({ featured }: HeroProps) {
             <Button href="/batches" variant="primary" size="lg">
               Browse harvest batches
               <span aria-hidden>→</span>
+            </Button>
+            <Button href="/register" variant="secondary" size="lg">
+              Sell Your Harvest
             </Button>
             <Button href="#how-it-works" variant="outline" size="lg">
               How it works

@@ -24,6 +24,7 @@ import {
   register as registerRequest,
   restoreSession,
   signInWithGoogle as googleSignInRequest,
+  updateStoredUser,
   type RegisterInput,
 } from "@/lib/auth";
 import type { User } from "@/types";
@@ -42,6 +43,13 @@ interface AuthContextValue {
   register: (input: RegisterInput) => Promise<User>;
   /** Clears local + server session and resets state to anonymous. */
   logout: () => Promise<void>;
+  /**
+   * Merge freshly saved profile data into the session — writes localStorage
+   * via updateStoredUser() AND refreshes the context state, so every
+   * consumer (navbar avatar, dashboard shell) re-renders immediately.
+   * Call only after a successful API response; never on failure.
+   */
+  updateUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -108,9 +116,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const updateUser = useCallback((next: User) => {
+    // Storage first (existing mechanism), then the in-memory session that
+    // the navbar/shell read — both must agree or a reload would "fix" it.
+    updateStoredUser(next);
+    if (mounted.current) setUser(next);
+  }, []);
+
   const value = useMemo(
-    () => ({ status, user, login, loginWithGoogle, register, logout }),
-    [status, user, login, loginWithGoogle, register, logout]
+    () => ({ status, user, login, loginWithGoogle, register, logout, updateUser }),
+    [status, user, login, loginWithGoogle, register, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

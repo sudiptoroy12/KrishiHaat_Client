@@ -40,7 +40,7 @@ const fieldClass =
 const labelClass = "mb-1.5 block text-sm font-medium text-heading";
 
 export default function ProfilePage() {
-  const { user: sessionUser } = useAuth();
+  const { user: sessionUser, updateUser } = useAuth();
 
   const profile = useProtectedFetch<{ user: User }>(
     () => api.get<{ user: User }>("/profile"),
@@ -152,7 +152,16 @@ export default function ProfilePage() {
         ...(image ? { image } : {}),
       };
 
-      await api.patch<{ user: User }>("/profile", payload);
+      const { user: updated } = await api.patch<{ user: User }>(
+        "/profile",
+        payload
+      );
+
+      // Sync the session (localStorage + auth context) with the SAVED user
+      // so the navbar/dashboard show the new name and photo immediately —
+      // skipped entirely when the request fails (it's inside try, after
+      // the await) and no extra API call: we reuse the PATCH response.
+      updateUser(updated);
 
       setPendingPhoto(null);
       setPreview(null);
