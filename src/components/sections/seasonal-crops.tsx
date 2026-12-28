@@ -1,10 +1,11 @@
+"use client";
 import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
 import type { Crop, CropCategory } from "@/types";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SmartImage } from "@/components/ui/smart-image";
-import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,114 +23,117 @@ const IMAGE_FALLBACKS: Partial<Record<CropCategory, string>> = {
 };
 
 /**
- * Seasonal crop mosaic (Gofar-inspired editorial grid): the first tile is
- * a hero tile — full width on mobile, a 2×2 block on desktop — with the
- * rest uniform squares. Category + season overlay chips, zoom-on-hover,
- * staggered reveals. Every tile links into the same filtered batch
- * listing as before (`/batches?category=…`).
+ * Premium Seasonal crop gallery: asymmetric layout with rich
+ * hover interactions (zoom, gradient reveal, arrow movement)
+ * and staggered scroll-reveal animations.
  */
 export function SeasonalCrops({ crops }: { crops: Crop[] }) {
+  const prefersReducedMotion = useReducedMotion();
+
+  const cardVariants = {
+    hidden: { opacity: 0, y: 30, scale: 0.95 },
+    visible: (i: number) => ({
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      transition: {
+        delay: prefersReducedMotion ? 0 : i * 0.08,
+        duration: 0.5,
+        ease: [0.22, 1, 0.36, 1] as const,
+      },
+    }),
+  };
+
   return (
-    <section className="bg-background py-16 sm:py-20">
-      <Container>
+    <section className="relative bg-background py-16 sm:py-24">
+      {/* Decorative botanical background elements */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -top-20 -left-20 size-80 rounded-full bg-primary/5 blur-[100px]" />
+        <div className="absolute top-1/2 -right-20 size-96 rounded-full bg-secondary/10 blur-[120px]" />
+      </div>
+
+      <Container className="relative">
         <SectionHeading
+          align="left"
           eyebrow="What's in season"
           title="This Season's Harvest"
-          description="The crops currently moving through KrishiHaat — tap one to see every open batch for that category."
+          description="Explore our curated seasonal offerings. Tap to see all available batches."
         />
 
         {crops.length === 0 ? (
           <EmptyState
             emoji="🌾"
             title="No crops listed yet"
-            description="Crop master data is being set up — the harvest batches are already live on the marketplace."
+            description="Our seasonal data is being updated. Harvest batches remain available."
             action={
               <Link
                 href="/batches"
-                className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm font-semibold text-muted-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm font-semibold text-muted-foreground transition-colors hover:border-primary hover:text-primary"
               >
                 Browse harvest batches
               </Link>
             }
           />
         ) : (
-          <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
             {crops.map((crop, i) => {
-              const hero = i === 0;
+              const isHero = i === 0;
               const src = crop.image.trim() || IMAGE_FALLBACKS[crop.category] || "";
 
               return (
-                <Reveal
+                <motion.div
                   key={crop._id}
-                  delay={Math.min(i * 0.06, 0.3)}
-                  className="h-full"
+                  custom={i}
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={{ once: true, amount: 0.2 }}
+                  variants={cardVariants}
+                  className={cn(
+                    "group relative overflow-hidden rounded-3xl border border-border bg-surface shadow-sm transition-all duration-300 hover:shadow-xl hover:border-primary/30",
+                    isHero ? "col-span-2 row-span-2 min-h-[400px]" : "col-span-1 min-h-[280px]"
+                  )}
                 >
                   <Link
                     href={`/batches?category=${encodeURIComponent(crop.category)}`}
-                    className={cn(
-                      "group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                      hero && "col-span-2 lg:col-span-2 lg:row-span-2"
-                    )}
+                    className="flex h-full flex-col outline-none"
                   >
-                    {/* Image: square tile normally; the hero tile fills its
-                        2×2 block on desktop (min-h floor covers the
-                        single-crop page where no sibling sets row height). */}
-                    <div
-                      className={cn(
-                        "relative overflow-hidden",
-                        hero
-                          ? "aspect-[4/3] lg:aspect-auto lg:min-h-56 lg:flex-1"
-                          : "aspect-square"
-                      )}
-                    >
+                    {/* Image container */}
+                    <div className="relative h-full w-full overflow-hidden">
                       <SmartImage
                         src={src}
                         alt={crop.name}
-                        fallbackEmoji="🌱"
                         className="h-full w-full"
-                        imgClassName="transition-transform duration-500 group-hover:scale-105"
-                        sizes={
-                          hero
-                            ? "(max-width: 640px) 92vw, (max-width: 1024px) 33vw, 50vw"
-                            : "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                        }
+                        imgClassName="object-cover transition-transform duration-700 group-hover:scale-110"
+                        sizes={isHero ? "100vw, 50vw" : "50vw, 25vw"}
                       />
-
-                      {/* Brand gradient — deepens on hover. */}
-                      <div
-                        aria-hidden
-                        className="absolute inset-0 bg-gradient-to-t from-secondary/40 via-transparent to-transparent opacity-70 transition-opacity duration-300 group-hover:opacity-100"
-                      />
-
-                      {/* Category chip (top-left) — lifts gently on hover. */}
-                      <span className="absolute top-2.5 left-2.5 rounded-full bg-surface/90 px-2.5 py-1 text-[10px] font-bold tracking-wider text-primary uppercase shadow-sm backdrop-blur transition-transform duration-300 group-hover:-translate-y-0.5">
-                        {crop.category}
-                      </span>
-
-                      {/* Season chip (bottom-left) — pistachio overlay. */}
-                      <span className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-full bg-secondary/95 px-2.5 py-1 text-[10px] font-bold tracking-wider text-secondary-foreground uppercase shadow-sm transition-transform duration-300 group-hover:-translate-y-0.5">
-                        <span aria-hidden>🕐</span>
-                        {crop.season}
-                      </span>
+                      {/* Gradient overlay for text */}
+                      <div className="absolute inset-0 bg-gradient-to-t from-secondary/80 via-secondary/20 to-transparent opacity-90 transition-opacity duration-300 group-hover:opacity-100" />
                     </div>
 
-                    <div
-                      className={cn(
-                        "flex flex-1 flex-col items-center justify-center gap-1 p-3.5 text-center sm:p-4",
-                        hero && "sm:p-5"
-                      )}
-                    >
-                      <h3
-                        className={cn(
-                          "text-sm font-semibold text-heading transition-colors duration-300 group-hover:text-primary sm:text-base",
-                          hero && "text-base sm:text-xl"
-                        )}
-                      >
-                        {crop.name}
-                      </h3>
+                    {/* Content overlay */}
+                    <div className="absolute inset-0 flex flex-col justify-end p-6">
+                      <div className="flex gap-2 mb-3">
+                        <span className="rounded-full bg-surface/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary shadow-sm backdrop-blur">
+                          {crop.category}
+                        </span>
+                        <span className="rounded-full bg-secondary/95 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-secondary-foreground shadow-sm backdrop-blur">
+                          {crop.season}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between transition-transform duration-300 group-hover:-translate-y-2">
+                        <h3 className="text-xl font-semibold text-heading sm:text-2xl">
+                          {crop.name}
+                        </h3>
+                        <span className="flex size-8 items-center justify-center rounded-full bg-surface opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                          <svg className="size-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                          </svg>
+                        </span>
+                      </div>
                     </div>
                   </Link>
-                </Reveal>
+                </motion.div>
               );
             })}
           </div>

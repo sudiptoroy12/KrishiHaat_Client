@@ -1,10 +1,10 @@
 "use client";
 
+import { useRef } from "react";
+import { motion, useScroll, useTransform, useReducedMotion } from "framer-motion";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { SmartImage } from "@/components/ui/smart-image";
-import { Reveal } from "@/components/motion/reveal";
-import { cn } from "@/lib/utils";
 
 const BENEFITS = [
   {
@@ -51,103 +51,198 @@ const BENEFITS = [
 ] as const;
 
 /**
- * "Why Buy Directly From Farmers" — Gofar-style split row: an
- * organic-shaped photo (asymmetric leaf radii) with an offset gold frame
- * and an overlapping "middlemen removed" card on the left; the four
- * benefits as divider-separated icon-box rows with circular
- * pistachio-tinted chips on the right.
- *
- * NOTE: no animated statistics strip — this section receives no data and
- * the homepage accessors expose no totals, so every candidate number
- * would be a sample presented as a total (fabricated by implication).
- * Per the spec, it is omitted rather than faked.
+ * Premium "Why Buy Direct" section with robust image container sizing
+ * and rich interactive animations.
  */
 export function WhyBuyDirect() {
+  const prefersReducedMotion = useReducedMotion();
+  const sectionRef = useRef<HTMLElement>(null);
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+
+  const imageY = useTransform(scrollYProgress, [0, 1], prefersReducedMotion ? [0, 0] : [-30, 30]);
+  const decoY = useTransform(scrollYProgress, [0, 1], prefersReducedMotion ? [0, 0] : [20, -50]);
+  const pathLength = useTransform(scrollYProgress, [0.2, 0.5], [0, 1]);
+  const pathOpacity = useTransform(scrollYProgress, [0.2, 0.25], [0, 1]);
+
   return (
-    <section className="border-y border-border bg-surface py-16 sm:py-20">
-      <Container className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
-        {/* ---------- Left: organic image composition ---------- */}
-        <Reveal variant="left" className="relative">
-          {/* Offset harvest-gold frame echoing the organic shape. */}
+    <section
+      ref={sectionRef}
+      className="relative overflow-hidden border-y border-border bg-surface py-20 sm:py-28 lg:py-32"
+    >
+      {/* ── Visual details: Botanical decorations ── */}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <motion.div
+          style={{ y: decoY }}
+          className="absolute -top-12 -left-12 size-64 rounded-full bg-primary/5 blur-3xl"
+        />
+        <motion.div
+          style={{ y: decoY }}
+          className="absolute top-1/2 -right-20 size-80 rounded-full bg-secondary/10 blur-[100px]"
+        />
+      </div>
+
+      <Container className="relative z-10 grid items-center gap-16 lg:grid-cols-2 lg:gap-24">
+
+        {/* ── Left: Interactive farmer image composition ── */}
+        <div className="relative order-2 lg:order-1">
+          {/* Offset accent frame */}
           <div
             aria-hidden
-            className="absolute -top-3 -left-3 hidden h-full w-full rounded-[5rem_2rem_5rem_2rem] border-2 border-accent/60 sm:block"
+            className="absolute -top-4 -left-4 hidden h-full w-full rounded-[3.5rem_1.5rem_3.5rem_1.5rem] border-2 border-accent/40 sm:block sm:rounded-[5.5rem_2.5rem_5.5rem_2.5rem]"
           />
-          <div className="relative overflow-hidden rounded-[3rem_1.25rem_3rem_1.25rem] border border-border shadow-xl sm:rounded-[5rem_2rem_5rem_2rem]">
+
+          <motion.div
+            style={{ y: imageY }}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={prefersReducedMotion ? {} : { scale: 1.02 }}
+            className="relative aspect-[4/5] w-full overflow-hidden rounded-[3.5rem_1.5rem_3.5rem_1.5rem] border border-border shadow-2xl sm:rounded-[5.5rem_2.5rem_5.5rem_2.5rem]"
+          >
             <SmartImage
               src="/images/wheat-handshake.jpg"
               alt="Two farmers shaking hands in a wheat field"
               fallbackEmoji="🤝"
-              className="aspect-[4/3] w-full"
+              className="h-full w-full"
               sizes="(max-width: 1024px) 92vw, 46vw"
+              priority
             />
+
+            {/* Gradient overlay */}
             <div
               aria-hidden
-              className="absolute inset-0 bg-gradient-to-t from-secondary/30 via-transparent to-transparent"
+              className="absolute inset-0 bg-gradient-to-t from-secondary/40 via-transparent to-transparent pointer-events-none"
             />
-          </div>
+          </motion.div>
 
-          {/* Overlapping info card — real product truth, not a statistic. */}
-          <div className="absolute -right-2 -bottom-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-lg sm:-right-4">
-            <p className="flex items-center gap-2 text-[11px] font-bold tracking-wider text-primary uppercase">
-              <span
-                aria-hidden
-                className="size-1.5 shrink-0 rounded-full bg-primary"
+          {/* Floating "Middlemen removed" card */}
+          <motion.div
+            initial={{ opacity: 0, x: 20, y: 20 }}
+            whileInView={{ opacity: 1, x: 0, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ type: "spring", damping: 20, stiffness: 100, delay: 0.4 }}
+            className="absolute -right-3 -bottom-6 rounded-2xl border border-border bg-surface p-5 shadow-xl backdrop-blur-sm sm:-right-8"
+          >
+            <div className="flex items-center gap-3">
+              <span className="relative flex size-3">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75"></span>
+                <span className="relative inline-flex size-3 rounded-full bg-primary"></span>
+              </span>
+              <p className="text-[11px] font-bold tracking-widest text-primary uppercase">
+                Middlemen removed
+              </p>
+            </div>
+            <p className="mt-1 text-base font-bold text-heading">
+              Grower → You, directly
+            </p>
+          </motion.div>
+        </div>
+
+        {/* ── Right: Narrative & Journey ── */}
+        <div className="order-1 lg:order-2">
+          <div className="mb-12">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6 }}
+            >
+              <SectionHeading
+                align="left"
+                eyebrow="Direct transparency"
+                title="Fewer hands. Better food. Fairer pay."
+                description="Traditional supply chains pass every crate through three or four intermediaries. KrishiHaat collapses that chain into one honest transaction."
+                className="mb-0"
               />
-              Middlemen removed
-            </p>
-            <p className="mt-0.5 text-sm font-semibold text-heading">
-              Grower → you, directly
-            </p>
+            </motion.div>
           </div>
-        </Reveal>
 
-        {/* ---------- Right: heading + benefit icon-boxes ---------- */}
-        <div>
-          <SectionHeading
-            align="left"
-            eyebrow="Why buy directly"
-            title="Fewer hands. Better food. Fairer pay."
-            description="Traditional supply chains pass every crate through three or four intermediaries. KrishiHaat collapses that chain into one honest transaction."
-            className="mb-8 md:mb-8"
-          />
+          {/* Supply-chain journey: Animated SVG Path */}
+          <div className="relative mb-16 px-4">
+            <svg viewBox="0 0 400 120" className="w-full fill-none" aria-hidden="true">
+              {/* Background track */}
+              <path
+                d="M40,60 Q200,10 360,60"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="text-border"
+                strokeDasharray="4 4"
+              />
+              {/* Animated drawing path */}
+              <motion.path
+                d="M40,60 Q200,10 360,60"
+                stroke="var(--color-primary)"
+                strokeWidth="3"
+                strokeLinecap="round"
+                style={{ pathLength, opacity: pathOpacity }}
+              />
 
-          <ul className="flex flex-col">
+              {/* Destinations */}
+              <g className="text-heading font-bold text-[10px] tracking-wider uppercase">
+                <circle cx="40" cy="60" r="8" fill="var(--color-background)" stroke="currentColor" strokeWidth="2" className="text-primary" />
+                <text x="40" y="85" textAnchor="middle" fill="currentColor">Farmer</text>
+
+                <circle cx="200" cy="35" r="8" fill="var(--color-background)" stroke="currentColor" strokeWidth="2" className="text-primary" />
+                <text x="200" y="20" textAnchor="middle" fill="currentColor">KrishiHaat</text>
+
+                <circle cx="360" cy="60" r="8" fill="var(--color-background)" stroke="currentColor" strokeWidth="2" className="text-primary" />
+                <text x="360" y="85" textAnchor="middle" fill="currentColor">Home</text>
+              </g>
+            </svg>
+          </div>
+
+          {/* Benefits list with staggered interaction */}
+          <ul className="grid gap-6">
             {BENEFITS.map((benefit, i) => (
-              <Reveal key={benefit.title} variant="up" delay={i * 0.08}>
-                <li
-                  className={cn(
-                    "group flex gap-4 py-4 transition-colors duration-300",
-                    i > 0 && "border-t border-border hover:border-primary/40"
-                  )}
-                >
-                  {/* Circular pistachio-tinted icon chip. */}
-                  <span
+              <motion.li
+                key={benefit.title}
+                initial={{ opacity: 0, x: 20 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: i * 0.1 }}
+                className="group relative flex gap-5 rounded-2xl border border-transparent p-4 transition-all duration-300 hover:border-primary/10 hover:bg-primary/5 focus-within:border-primary/20 focus-within:bg-primary/5"
+              >
+                {/* Animated numbered/icon chip */}
+                <div className="relative shrink-0">
+                  <motion.span
                     aria-hidden
-                    className="grid size-12 shrink-0 place-items-center rounded-full bg-primary/15 text-primary transition-all duration-300 group-hover:-translate-y-0.5 group-hover:bg-primary/25"
+                    whileHover={{ rotate: 15, scale: 1.1 }}
+                    className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-colors duration-300 group-hover:bg-primary group-hover:text-surface"
                   >
                     <svg
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth={1.7}
+                      strokeWidth={2}
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      className="size-5"
+                      className="size-6"
                     >
                       {benefit.icon}
                     </svg>
+                  </motion.span>
+                  <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-accent text-[9px] font-bold text-surface shadow-sm">
+                    {i + 1}
                   </span>
-                  <div>
-                    <h3 className="text-base font-semibold text-heading transition-colors duration-300 group-hover:text-primary sm:text-lg">
-                      {benefit.title}
-                    </h3>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      {benefit.body}
-                    </p>
-                  </div>
-                </li>
-              </Reveal>
+                </div>
+
+                <div>
+                  <h3 className="text-lg font-bold text-heading group-hover:text-primary transition-colors duration-300">
+                    {benefit.title}
+                  </h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground group-hover:text-foreground transition-colors duration-300">
+                    {benefit.body}
+                  </p>
+
+                  {/* Decorative accent line on hover */}
+                  <div className="mt-3 h-0.5 w-0 bg-primary/40 transition-all duration-500 group-hover:w-full group-focus-within:w-full" />
+                </div>
+              </motion.li>
             ))}
           </ul>
         </div>
