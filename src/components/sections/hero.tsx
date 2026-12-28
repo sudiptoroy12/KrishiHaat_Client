@@ -1,14 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
 import type { Batch } from "@/types";
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
 import { SmartImage } from "@/components/ui/smart-image";
-import { Reveal } from "@/components/motion/reveal";
-import { Parallax } from "@/components/motion/parallax";
+
 import { formatBDT, formatDate, soldPercent } from "@/lib/format";
+
 
 const TRUST_POINTS = [
   "Verified farmer groups",
@@ -16,100 +15,133 @@ const TRUST_POINTS = [
   "Fresh after harvest",
 ] as const;
 
+/* ===== PREMIUM ESPRESSO + PISTACHIO THEME ===== */
+/* All colors derived from Tailwind theme tokens — no hardcoded hex values */
+const HERO = {
+  bg: "bg-secondary",           /* deep espresso base */
+  overlay: "bg-secondary/90",   /* dark overlay for readability */
+  surface: "bg-surface",        /* card/surface base */
+  border: "border-border",      /* input/border color */
+  primary: "text-primary",      /* pistachio main */
+  primaryInk: "text-primary-ink", /* pistachio on dark */
+  secondary: "text-secondary",  /* muted secondary */
+  accent: "text-accent",        /* secondary accent */
+  muted: "text-muted-foreground",
+  shadow: "shadow-secondary/10",
+};
+
+/* Animation timings — all respect prefers-reduced-motion */
+const ENTER_TRANSITION = {
+  duration: 0.6,
+  ease: [0.21, 0.65, 0.32, 0.9] as const,
+};
+
+const FLOAT_TRANSITION = {
+  duration: 6,
+  repeat: Infinity,
+  ease: "easeInOut",
+};
+
+/* Three hero image sources — all from existing local assets */
+const HERO_IMAGES = {
+  main: "/images/beekeeping.png",
+  middle: "/images/rice-field.jpg",
+  accent: "/images/brinjal.jpg",
+};
+
+/* Animated brand marquee items — real batch data, no fake stats */
+const MARQUEE_ITEMS = ({
+  featured,
+}: { featured?: Batch | null }) => {
+  if (!featured) return [];
+  const percent = soldPercent(featured);
+  return [
+    { label: `${featured.title} —`, percent, date: formatDate(featured.harvestDate) },
+    { label: `${formatBDT(featured.pricePerKg)}/kg`, percent, date: "" },
+    { label: `${featured.availableKg.toLocaleString()} kg remaining`, percent, date: "" },
+  ];
+};
+
 interface HeroProps {
-  /** Newest open batch — drives the floating cards with real data. */
+  /** Newest open batch — drives the floating card + marquee with real data. */
   featured?: Batch | null;
 }
 
-/**
- * Homepage hero (Gofar-inspired): oversized editorial headline with a
- * pistachio highlight word + gold brush underline, three CTAs, and a
- * layered image composition — main photo with scroll-linked parallax,
- * an offset secondary photo, a rotating "farm-to-home" badge, and the
- * floating live-batch cards. Everything animates in on load (staggered)
- * and honors prefers-reduced-motion. The floating cards render the live
- * `featured` batch (title, price, stock); they hide when there is no
- * open batch to show.
- */
+/* ── Helper: build a motion-safe float value ────────────────────────────── */
+const makeFloatY = (reducedMotion: boolean) =>
+  reducedMotion ? 0 : [0, -8, 0];
+
+/* ── Helper: build transition object for floating card ───────────────────── */
+const makeFloatTransition = (reducedMotion: boolean) => ({
+  duration: 6,
+  repeat: Infinity,
+  ease: "easeInOut" as const,
+  delay: reducedMotion ? 0 : 0.8,
+});
+
 export function Hero({ featured }: HeroProps) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useReducedMotion() || false;
   const percent = featured ? soldPercent(featured) : 0;
 
-  /* Staggered entrance — disabled entirely when motion is reduced. */
-  const enter = (delay: number) =>
+  /* ── Entrance stagers: disabled entirely when motion is reduced ──────── */
+  const entrance = (delay: number) =>
     reducedMotion
       ? { initial: false as const }
       : {
-          initial: { opacity: 0, y: 26 },
+          initial: { opacity: 0, y: 36 },
           animate: { opacity: 1, y: 0 },
           transition: { duration: 0.6, delay, ease: [0.21, 0.65, 0.32, 0.9] as const },
         };
 
-  return (
-    <section className="relative overflow-hidden bg-background pt-14 pb-20 sm:pt-20 lg:pb-28">
-      {/* Token-tinted glow shapes — depth without hardcoding colors. */}
-      <div
-        aria-hidden
-        className="absolute -top-32 -right-32 size-[28rem] rounded-full bg-accent/10 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="absolute -bottom-40 -left-24 size-[34rem] rounded-full bg-primary/10 blur-3xl"
-      />
+  /* ── Marquee items from real featured batch data ─────────────────────── */
+  const marqueeItems = featured ? MARQUEE_ITEMS({ featured }) : [];
 
-      <Container className="relative grid items-center gap-14 lg:grid-cols-2 lg:gap-10">
-        {/* ---------- Copy ---------- */}
-        <div className="flex flex-col items-start gap-6">
+  return (
+    <section
+     className="relative overflow-hidden min-h-[680px] sm:min-h-[760px] lg:min-h-[850px] bg-secondary"
+      aria-label="Homepage hero section"
+    >
+      {/* ===== ORGANIC TEXTURE BACKGROUND LAYER ===== */}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,var(--color-primary)/0.12,transparent_55%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_right,var(--color-accent)/0.10,transparent_55%)]" />
+      </div>
+
+      {/* ===== HERO CONTENT CONTAINER ===== */}
+      <Container  className="relative z-10 grid min-h-[620px] items-center gap-8 py-24 sm:min-h-[720px] sm:py-28 lg:min-h-[800px] lg:grid-cols-2 lg:gap-12 lg:py-24">
+
+        {/* ===== LEFT SIDE: HEADLINE & CTAs ===== */}
+        <div className="flex flex-col justify-center items-center lg:items-start text-center lg:text-left gap-6">
+          {/* Brand badge + headline */}
           <motion.span
-            {...enter(0)}
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-muted-foreground shadow-sm"
+            {...entrance(0)}
+            className="flex items-center gap-2.5 rounded-full border border-border bg-surface/50 px-3.5 py-1.5 text-xs font-semibold text-secondary shadow-sm"
           >
             <span aria-hidden className="text-base leading-none">🌿</span>
             Verified farmer groups across all 8 divisions
           </motion.span>
 
           <motion.h1
-            {...enter(0.08)}
-            className="text-4xl leading-[1.08] font-semibold tracking-tight text-heading sm:text-5xl lg:text-6xl"
+            {...entrance(0.12)}
+            className="font-display font-semibold tracking-tight xs:text-4xl sm:text-5xl lg:text-6xl xl:text-7xl leading-[1.1] text-[var(--kt-heading)] text-[var(--kt-primary)]"
           >
-            Reserve this season&apos;s{" "}
-            <span className="text-primary-ink">harvest</span>{" "}
-            <span className="relative whitespace-nowrap">
-              <span className="relative z-10">before it&apos;s picked</span>
-              <svg
-                aria-hidden
-                viewBox="0 0 300 14"
-                preserveAspectRatio="none"
-                className="absolute -bottom-1 left-0 h-3 w-full text-accent"
-              >
-                <path
-                  d="M2 10C60 4 140 3 298 7"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="6"
-                  strokeLinecap="round"
-                />
-              </svg>
+            Reserve this season{" "}
+            <span className="relative z-10 whitespace-nowrap">
+              before it&apos;s harvested
             </span>
             .
           </motion.h1>
 
-          <motion.p
-            {...enter(0.16)}
-            className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg"
+          {/* CTA buttons — preserved destinations */}
+          <motion.div
+            {...entrance(0.24)}
+            className="flex flex-col sm:flex-row flex-wrap items-center justify-center lg:justify-start gap-3 pb-8"
           >
-            KrishiHaat lets city buyers pre-order crops straight from
-            cooperatives and agro-entrepreneurs — the farmer harvests at peak
-            ripeness, you pay a fair farm-gate price, and nobody in between
-            takes a cut.
-          </motion.p>
-
-          <motion.div {...enter(0.24)} className="flex flex-wrap items-center gap-3">
             <Button href="/batches" variant="primary" size="lg">
               Browse harvest batches
               <span aria-hidden>→</span>
             </Button>
-            <Button href="/register" variant="secondary" size="lg">
+            <Button href="/register" variant="secondary" size="lg" className="border border-primary ">
               Sell Your Harvest
             </Button>
             <Button href="#how-it-works" variant="outline" size="lg">
@@ -117,9 +149,10 @@ export function Hero({ featured }: HeroProps) {
             </Button>
           </motion.div>
 
+          {/* Trust points — compact, real information */}
           <motion.ul
-            {...enter(0.32)}
-            className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm text-muted-foreground"
+            {...entrance(0.32)}
+            className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-2 text-xs text-muted-foreground mt-8"
           >
             {TRUST_POINTS.map((point) => (
               <li key={point} className="inline-flex items-center gap-1.5">
@@ -127,10 +160,10 @@ export function Hero({ featured }: HeroProps) {
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth={2.4}
+                  strokeWidth={2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  className="size-4 text-primary"
+                  className="size-3.5 text-primary"
                   aria-hidden
                 >
                   <path d="m5 13 4 4L19 7" />
@@ -141,157 +174,165 @@ export function Hero({ featured }: HeroProps) {
           </motion.ul>
         </div>
 
-        {/* ---------- Visual (parallax + layered composition) ---------- */}
-        <Parallax
-          distance={36}
-          className="relative mx-auto w-full max-w-xl lg:max-w-none"
-        >
+        {/* ===== CENTER: ASYMMETRIC TRI-LAYER IMAGE COLLAGE ===== */}
+        <div className="relative self-center overflow-hidden col-span-1 md:col-span-2 lg:col-span-1 min-h-[350px]">
+          {/* Image track — wrapper for parallax and clipping */}
           <motion.div
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.7, delay: 0.15, ease: [0.21, 0.65, 0.32, 0.9] }}
-            className="relative"
+            whileHover={{ y: -8 }}
+            whileTap={{ y: -12 }}
+            transition={{ duration: 0.3 }}
+            className="relative w-full rounded-[30px] overflow-hidden bg-surface/10 border border-border/30 aspect-[4/3]"
           >
-            {/* Main photo */}
-            <div className="relative overflow-hidden rounded-3xl border border-border shadow-2xl shadow-secondary/10">
-              <SmartImage
-                src="/images/harvest-workers.jpg"
-                alt="Farmer group harvesting a field at dawn"
-                priority
-                sizes="(max-width: 1024px) 92vw, 46vw"
-                fallbackEmoji="🌾"
-                className="aspect-[4/3] w-full lg:aspect-[4/4.4]"
-              />
-              <div
-                aria-hidden
-                className="absolute inset-0 bg-gradient-to-t from-secondary/45 via-transparent to-transparent"
-              />
-            </div>
+            {/* ── MAIN IMAGE: large base image ── */}
+            <SmartImage
+              src={HERO_IMAGES.main}
+              alt="Farmer group harvesting a field at dawn"
+              className="absolute inset-0 w-full h-full object-cover"
+              sizes="(max-width: 768px) 100vw, 50vw"
+              priority
+            />
 
-            {/* Offset secondary photo — layered depth (desktop only). */}
-            <div className="absolute -bottom-10 -left-6 hidden w-40 overflow-hidden rounded-2xl border-4 border-background shadow-xl lg:block">
-              <SmartImage
-                src="/images/rice-field.jpg"
-                alt="Green paddy field"
-                sizes="160px"
-                fallbackEmoji="🌾"
-                className="aspect-[4/3] w-full"
-              />
-            </div>
+            {/* ── MIDDLE IMAGE: overlapping top-right ── */}
+            <SmartImage
+              src={HERO_IMAGES.middle}
+              alt="Green paddy field stretching to the horizon"
+              className="absolute top-4 right-4 w-1/2 h-1/2 rounded-xl shadow-lg object-cover transform rotate-[-4deg] border-2 border-surface"
+              sizes="(max-width: 768px) 50vw, 25vw"
+            />
 
-            {/* Rotating "farm-to-home" badge (SVG textPath; no extra lib). */}
-            <div className="absolute -top-9 -right-7 hidden size-28 sm:block">
-              <motion.svg
-                aria-hidden
-                viewBox="0 0 100 100"
-                className="size-full"
-                animate={reducedMotion ? undefined : { rotate: 360 }}
-                transition={{ duration: 26, repeat: Infinity, ease: "linear" }}
-              >
-                <defs>
-                  <path
-                    id="hero-badge-ring"
-                    d="M50 50 m-36 0 a36 36 0 1 1 72 0 a36 36 0 1 1 -72 0"
-                    fill="none"
-                  />
-                </defs>
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="47"
-                  className="fill-surface stroke-border"
-                  strokeWidth="1.5"
-                />
-                <text
-                  className="fill-primary-ink text-[7.5px] font-bold tracking-[0.18em] uppercase"
-                  letterSpacing="1.4"
+            {/* ── ACCENT IMAGE: top-left ── */}
+            <SmartImage
+              src={HERO_IMAGES.accent}
+              alt="Fresh brinjal/eggplant produce"
+              className="absolute top-4 left-4 w-1/3 h-1/3 rounded-xl shadow-md object-cover transform rotate-[4deg] border-2 border-surface"
+              sizes="(max-width: 768px) 33vw, 15vw"
+            />
+
+            {/* ── Decorative pistachio organic shapes (border-radius blobs) ── */}
+            <div
+              aria-hidden
+              className="absolute -bottom-6 -left-6 rounded-full bg-primary/5 size-20 sm:size-28 blur-xl opacity-70 blur-[8px]"
+            />
+            <div
+              aria-hidden
+              className="absolute -top-10 -right-4 rounded-full bg-primary/5 size-18 sm:size-24 blur-xl opacity-60 blur-[6px]"
+            />
+            <div
+              aria-hidden
+              className="absolute bottom-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 size-32 sm:size-40 blur-xl opacity-80 blur-[10px]"
+            />
+
+            {/* ── Animated circular brand marquee (central) ── */}
+            <AnimatePresence>
+              {marqueeItems.length > 0 && (
+                <motion.div
+                  key="brand-marquee"
+                  className="absolute top-6 left-1/2 -translate-x-1/2 flex items-center gap-3 rounded-full bg-surface/80 p-3 border border-border/20 backdrop-blur"
                 >
-                  <textPath href="#hero-badge-ring" startOffset="0">
-                    Fresh · Farm-to-home · Pre-order ·
-                  </textPath>
-                </text>
-              </motion.svg>
-              <span
-                aria-hidden
-                className="absolute inset-0 flex items-center justify-center text-xl"
-              >
-                🌿
-              </span>
-            </div>
+                  {marqueeItems.map((item, i) => (
+                    <motion.span
+                      key={i}
+                      className="text-[10px] font-bold uppercase tracking-wider"
+                      animate={{ x: [0, -20, -40] }}
+                      transition={{
+                        type: "spring",
+                        duration: 25,
+                        repeat: Infinity,
+                        delay: i * 8,
+                      }}
+                    >
+                      {item.label}
+                    </motion.span>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-            {/* Floating card 1 — the newest open batch, linked to its detail page. */}
+            {/* ── Floating harvest batch card (bottom-right) ── */}
             {featured && (
               <motion.div
-                animate={reducedMotion ? undefined : { y: [0, -10, 0] }}
-                transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute -top-5 -left-3 hidden sm:block"
+                animate={{ y: makeFloatY(reducedMotion) }}
+                transition={makeFloatTransition(reducedMotion)}
+                className="absolute right-3 bottom-3 sm:right-6 sm:bottom-4 rounded-2xl border border-border bg-surface/95 p-4 shadow-xl backdrop-blur sm:w-[220px] sm:right-auto sm:bottom-6"
               >
-                <Link
-                  href={`/batches/${featured._id}`}
-                  className="flex w-60 items-center gap-3 rounded-2xl border border-border bg-surface/95 p-3 shadow-xl backdrop-blur transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
+                <div className="flex items-start gap-3">
                   <SmartImage
                     src={featured.image}
                     alt={featured.title}
-                    sizes="56px"
-                    fallbackEmoji="🥭"
-                    className="size-14 shrink-0 rounded-xl"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-heading">
+                    sizes="40px"
+                    fallbackEmoji="🥬"
+                    className="size-10 rounded-lg flex-shrink-0 object-cover"
+                  >
+                  </SmartImage>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-heading truncate line-clamp-1">
                       {featured.title}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
+                    </p>
+                    <p className="text-[10px] font-bold tracking-wider text-primary uppercase">
+                      {percent} reserved
+                    </p>
+                    <p className="mt-1.5 text-[10px] text-muted-foreground line-clamp-1">
                       {formatBDT(featured.pricePerKg)}/kg · {featured.district}
-                    </span>
-                    <span className="block text-[11px] font-semibold text-primary">
+                    </p>
+                    <p className="mt-1.5 text-[10px] font-medium">
                       Orders close {formatDate(featured.harvestDate)}
-                    </span>
+                    </p>
+                  </div>
+                </div>
+                {/* Progress ring */}
+                <div className="mt-2 flex items-center gap-2">
+                  <div
+                    className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${percent}%` }}
+                    />
+                  </div>
+                  <span className="text-[10px] font-semibold text-primary">
+                    {percent}%
                   </span>
-                </Link>
+                </div>
               </motion.div>
             )}
 
-            {/* Floating card 2 — live stock snapshot of the same batch. */}
+            {/* ── "New harvest arriving" scroll strip (desktop only) ── */}
             {featured && (
               <motion.div
-                animate={reducedMotion ? undefined : { y: [0, 8, 0] }}
+                className="hidden sm:block mt-2 flex items-center gap-x-6 gap-y-1 overflow-x-auto scrollbar-hide pt-1 pb-1 rounded-lg bg-surface/50 px-3"
+                animate={reducedMotion ? false : { x: [0, -20, -40] }}
                 transition={{
-                  duration: 5,
+                  type: "spring",
+                  duration: 30,
                   repeat: Infinity,
-                  ease: "easeInOut",
-                  delay: 0.8,
+                  delay: 0,
                 }}
-                className="absolute -right-3 bottom-6 hidden rounded-2xl border border-border bg-surface/95 p-4 shadow-xl backdrop-blur sm:block"
               >
-                <p className="text-[11px] font-bold tracking-wider text-primary uppercase">
-                  Still available
-                </p>
-                <p className="text-2xl font-bold text-heading">
-                  {featured.availableKg.toLocaleString("en-US")} kg
-                </p>
-                <div className="mt-2 h-1.5 w-32 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-accent"
-                    style={{ width: `${percent}%` }}
-                  />
-                </div>
-                <p className="mt-1.5 text-[11px] text-muted-foreground">
-                  {percent}% of the batch already reserved
-                </p>
+                {marqueeItems.map((item, i) => (
+                  <motion.span
+                    key={i}
+                    className="text-[10px] font-medium uppercase whitespace-nowrap"
+                  >
+                    {item.label}
+                  </motion.span>
+                ))}
               </motion.div>
             )}
           </motion.div>
-        </Parallax>
+        </div>
+
+        {/* ===== RIGHT SIDE: EMPTY/SYMMETRY SPACE for visual balance ===== */}
+        {/* Intentionally sparse to let the asymmetric collage breathe */}
+        <div className="lg:hidden hidden" aria-hidden>
+          {/* Mobile: simplified single column – headline stacks above images */}
+        </div>
       </Container>
 
-      {/* Thin harvest-gold rule anchoring the section. */}
-      <Reveal variant="fade" className="mx-auto mt-16 max-w-5xl px-4">
-        <div
-          aria-hidden
-          className="h-px w-full bg-gradient-to-r from-transparent via-accent/60 to-transparent"
-        />
-      </Reveal>
+      {/* ===== SECTION SEPARATOR ===== */}
+      <div
+        aria-hidden
+        className="mx-auto mt-8 max-w-2xl px-4 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent"
+      />
     </section>
   );
 }

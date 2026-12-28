@@ -61,7 +61,10 @@ export function SmartImage({
           sizes={sizes}
           priority={priority}
           className={cn("object-cover", imgClassName)}
-          onError={() => setFailed(true)}
+          onError={(e) => {
+            console.error("SmartImage load error:", src, e);
+            setFailed(true);
+          }}
         />
       )}
     </div>
