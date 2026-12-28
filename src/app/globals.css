@@ -114,6 +114,22 @@
   --font-display: var(--font-fraunces);
 }
 
+/* Decorative marquee for the homepage CTA band — CSS-only and
+   transform-based (compositor-friendly). Used with `motion-safe:` so
+   prefers-reduced-motion disables it entirely. */
+@theme {
+  --animate-marquee: marquee 32s linear infinite;
+
+  @keyframes marquee {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+}
+
 /* Base styles */
 html {
   -webkit-tap-highlight-color: transparent;

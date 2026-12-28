@@ -3,6 +3,7 @@
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
+import { cn } from "@/lib/utils";
 
 const STEPS = [
   {
@@ -49,7 +50,12 @@ const STEPS = [
   },
 ] as const;
 
-/** Four-step "How KrishiHaat Works" explainer with a connecting rail. */
+/**
+ * Four-step "How KrishiHaat Works" as a Gofar-style numbered showcase:
+ * giant outlined Fraunces numerals (01–04) alternating sides on desktop,
+ * hairline dividers between rows, icon chips that lift on hover. Single
+ * column on mobile; every reveal honors prefers-reduced-motion.
+ */
 export function HowItWorks() {
   return (
     <section
@@ -63,45 +69,72 @@ export function HowItWorks() {
           description="No wholesalers, no mandi markup — just buyers, growers and a harvest date everyone can see."
         />
 
-        <ol className="relative grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-          {/* Connecting rail (desktop only). */}
-          <div
-            aria-hidden
-            className="absolute top-7 right-[12%] left-[12%] hidden h-px bg-gradient-to-r from-accent/70 via-primary/40 to-accent/70 lg:block"
-          />
+        <ol className="relative">
+          {STEPS.map((step, i) => {
+            /* Even rows: number left / content right. Odd rows: mirrored. */
+            const numberFirst = i % 2 === 0;
 
-          {STEPS.map((step, i) => (
-            <li key={step.title} className="relative">
-              <Reveal
-                delay={i * 0.1}
-                className="flex flex-col items-center gap-4 text-center"
+            return (
+              <li
+                key={step.title}
+                className={cn(
+                  "group border-t border-border py-8 transition-colors duration-300 first:border-t-0 first:pt-0",
+                  "hover:border-primary/40 lg:py-12"
+                )}
               >
-                <span className="relative z-10 grid size-14 place-items-center rounded-2xl border border-border bg-surface text-primary shadow-sm">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.7}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="size-6"
-                    aria-hidden
+                <div className="grid gap-5 lg:grid-cols-2 lg:items-center lg:gap-16">
+                  {/* Oversized outlined numeral — decorative (the <ol> carries order). */}
+                  <Reveal
+                    variant={numberFirst ? "left" : "right"}
+                    delay={i * 0.08}
+                    className={cn(
+                      "flex",
+                      numberFirst ? "lg:order-1 lg:justify-end" : "lg:order-2"
+                    )}
                   >
-                    {step.icon}
-                  </svg>
-                  <span className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-accent text-[11px] font-bold text-accent-foreground">
-                    {i + 1}
-                  </span>
-                </span>
-                <h3 className="text-lg font-semibold text-heading">
-                  {step.title}
-                </h3>
-                <p className="max-w-[17rem] text-sm leading-relaxed text-muted-foreground">
-                  {step.body}
-                </p>
-              </Reveal>
-            </li>
-          ))}
+                    <span
+                      aria-hidden
+                      className="font-display text-[4.5rem] leading-none font-bold tracking-tight text-transparent transition-colors duration-300 group-hover:text-primary/15 sm:text-[6rem] lg:text-[8.5rem]"
+                      style={{ WebkitTextStroke: "1.5px var(--primary)" }}
+                    >
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                  </Reveal>
+
+                  {/* Content: icon chip, title, body — same copy as before. */}
+                  <Reveal
+                    variant="up"
+                    delay={i * 0.08 + 0.06}
+                    className={cn(
+                      "flex flex-col items-start gap-3",
+                      numberFirst ? "lg:order-2" : "lg:order-1"
+                    )}
+                  >
+                    <span className="grid size-12 place-items-center rounded-2xl border border-border bg-background text-primary transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-primary/50 group-hover:bg-primary/10">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={1.7}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="size-6"
+                        aria-hidden
+                      >
+                        {step.icon}
+                      </svg>
+                    </span>
+                    <h3 className="text-xl font-semibold text-heading sm:text-2xl">
+                      {step.title}
+                    </h3>
+                    <p className="max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
+                      {step.body}
+                    </p>
+                  </Reveal>
+                </div>
+              </li>
+            );
+          })}
         </ol>
       </Container>
     </section>
