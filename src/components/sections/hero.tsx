@@ -39,8 +39,11 @@ const ENTER_TRANSITION = {
 const FLOAT_TRANSITION = {
   duration: 6,
   repeat: Infinity,
-  ease: "easeInOut",
+  ease: "easeInOut" as const,
 };
+
+/* Spring constants for particle/orbit motion */
+const ORBIT_SPRING = { type: "spring", stiffness: 200, damping: 20 };
 
 /* Three hero image sources — all from existing local assets */
 const HERO_IMAGES = {
@@ -63,7 +66,7 @@ const MARQUEE_ITEMS = ({
 };
 
 interface HeroProps {
-  /** Newest open batch — drives the floating card + marquee with real data. */
+  /** Newest open batch — drives the floating card + marquee + orbit with real data. */
   featured?: Batch | null;
 }
 
@@ -107,6 +110,35 @@ export function Hero({ featured }: HeroProps) {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_right,var(--color-accent)/0.10,transparent_55%)]" />
       </div>
 
+      {/* ===== ATMOSPHERE ORBS: background gradient orbs with floating motion ===== */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        {/* Orbs animate via CSS keyframes set in globals.css */}
+        <div
+          className="absolute rounded-full bg-primary/5 backdrop-blur opacity-20 blur-10 left-10 top-10 w-20 h-20"
+          style={{ animation: reducedMotion ? "none" : "orbFloat 18s ease-in-out 0s infinite" }}
+        />
+        <div
+          className="absolute rounded-full bg-primary/5 backdrop-blur opacity-15 blur-15 right-20 bottom-20 w-30 h-30"
+          style={{ animation: reducedMotion ? "none" : "orbFloat 20s ease-in-out 1s infinite" }}
+        />
+        <div
+          className="absolute rounded-full bg-primary/5 backdrop-blur opacity-10 blur-20 left-20 bottom-40 w-40 h-40"
+          style={{ animation: reducedMotion ? "none" : "orbFloat 22s ease-in-out 2s infinite" }}
+        />
+        <div
+          className="absolute rounded-full bg-primary/5 backdrop-blur opacity-5 blur-25 left-50 top-50 w-50 h-50"
+          style={{ animation: reducedMotion ? "none" : "orbFloat 24s ease-in-out 3s infinite" }}
+        />
+        <div
+          className="absolute rounded-full bg-primary/5 backdrop-blur opacity-10 blur-30 right-10 top-30 w-25 h-25"
+          style={{ animation: reducedMotion ? "none" : "orbFloat 26s ease-in-out 4s infinite" }}
+        />
+        <div
+          className="absolute rounded-full bg-primary/5 backdrop-blur opacity-5 blur-20 right-30 bottom-10 w-35 h-35"
+          style={{ animation: reducedMotion ? "none" : "orbFloat 28s ease-in-out 5s infinite" }}
+        />
+      </div>
+
       {/* ===== HERO CONTENT CONTAINER ===== */}
       <Container  className="relative z-10 grid min-h-[620px] items-center gap-8 py-24 sm:min-h-[720px] sm:py-28 lg:min-h-[800px] lg:grid-cols-2 lg:gap-12 lg:py-24">
 
@@ -132,19 +164,19 @@ export function Hero({ featured }: HeroProps) {
             .
           </motion.h1>
 
-          {/* CTA buttons — preserved destinations */}
+          {/* CTA buttons — preserved destinations with enhanced interactivity */}
           <motion.div
             {...entrance(0.24)}
             className="flex flex-col sm:flex-row flex-wrap items-center justify-center lg:justify-start gap-3 pb-8"
           >
-            <Button href="/batches" variant="primary" size="lg">
+            <Button href="/batches" variant="primary" size="lg" className="group hover:scale-105 group-hover:text-primary group-hover:shadow-primary/25 transition-transform transition-colors duration-200">
               Browse harvest batches
               <span aria-hidden>→</span>
             </Button>
-            <Button href="/register" variant="secondary" size="lg" className="border border-primary ">
+            <Button href="/register" variant="secondary" size="lg" className="border border-primary group-hover:scale-105 group-hover:border-primary/80 transition-transform duration-200">
               Sell Your Harvest
             </Button>
-            <Button href="#how-it-works" variant="outline" size="lg">
+            <Button href="#how-it-works" variant="outline" size="lg" className="group-hover:scale-105 group-hover:underline group-hover:no-underline transition-transform duration-200">
               How it works
             </Button>
           </motion.div>
@@ -248,11 +280,15 @@ export function Hero({ featured }: HeroProps) {
               )}
             </AnimatePresence>
 
-            {/* ── Floating harvest batch card (bottom-right) ── */}
+            {/* ── Floating harvest batch card (bottom-right) with spring entry ── */}
             {featured && (
               <motion.div
-                animate={{ y: makeFloatY(reducedMotion) }}
-                transition={makeFloatTransition(reducedMotion)}
+                animate={{ opacity: [0, 1], y: [36, 0] }}
+                transition={{
+                  duration: 0.6,
+                  delay: 0.5,
+                  ease: [0.21, 0.65, 0.32, 0.9] as const,
+                }}
                 className="absolute right-3 bottom-3 sm:right-6 sm:bottom-4 rounded-2xl border border-border bg-surface/95 p-4 shadow-xl backdrop-blur sm:w-[220px] sm:right-auto sm:bottom-6"
               >
                 <div className="flex items-start gap-3">
