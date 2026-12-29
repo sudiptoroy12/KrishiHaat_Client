@@ -21,10 +21,12 @@ import {
 import {
   logout as logoutRequest,
   login as loginRequest,
+  loginWithDemo as demoLoginRequest,
   register as registerRequest,
   restoreSession,
   signInWithGoogle as googleSignInRequest,
   updateStoredUser,
+  type DemoRole,
   type RegisterInput,
 } from "@/lib/auth";
 import type { User } from "@/types";
@@ -39,6 +41,8 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<User>;
   /** Google sign-in from a GIS ID token. Throws AuthError. */
   loginWithGoogle: (idToken: string) => Promise<User>;
+  /** One-click demo sign-in (credentials stay on the backend). Throws AuthError. */
+  loginWithDemo: (role: DemoRole) => Promise<User>;
   /** Buyer/operator registration + auto sign-in. Throws AuthError. */
   register: (input: RegisterInput) => Promise<User>;
   /** Clears local + server session and resets state to anonymous. */
@@ -99,6 +103,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return next;
   }, []);
 
+  const loginWithDemo = useCallback(async (role: DemoRole) => {
+    const next = await demoLoginRequest(role);
+    if (mounted.current) {
+      setUser(next);
+      setStatus("authenticated");
+    }
+    return next;
+  }, []);
+
   const register = useCallback(async (input: RegisterInput) => {
     const next = await registerRequest(input);
     if (mounted.current) {
@@ -124,8 +137,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, login, loginWithGoogle, register, logout, updateUser }),
-    [status, user, login, loginWithGoogle, register, logout, updateUser]
+    () => ({
+      status,
+      user,
+      login,
+      loginWithGoogle,
+      loginWithDemo,
+      register,
+      logout,
+      updateUser,
+    }),
+    [
+      status,
+      user,
+      login,
+      loginWithGoogle,
+      loginWithDemo,
+      register,
+      logout,
+      updateUser,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

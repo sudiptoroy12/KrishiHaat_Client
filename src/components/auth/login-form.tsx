@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Loader2, ShieldCheck, ShoppingBasket, Sprout } from "lucide-react";
 import { FormField, inputClasses } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
 import { PasswordFeedback } from "@/components/auth/password-feedback";
 import { passwordIsValid } from "@/lib/password";
 import { useAuth } from "@/components/auth/auth-provider";
 import { GoogleButton } from "@/components/auth/google-button";
-import { dashboardPathFor } from "@/lib/auth";
+import { dashboardPathFor, type DemoRole } from "@/lib/auth";
 import { AuthError } from "@/lib/auth-client";
 import type { User } from "@/types";
 
@@ -36,20 +37,54 @@ function validate(email: string, password: string): Errors {
 }
 
 /**
+ * One-click demo buttons: labels + icon only — NO emails or passwords here.
+ * The backend resolves the email and password from its own env variables.
+ */
+const DEMO_ACCOUNTS: ReadonlyArray<{
+  role: DemoRole;
+  title: string;
+  label: string;
+  icon: typeof ShieldCheck;
+}> = [
+  {
+    role: "admin",
+    title: "Demo Admin",
+    label: "Admin",
+    icon: ShieldCheck,
+  },
+  {
+    role: "operator",
+    title: "Demo Operator",
+    label: "Operator",
+    icon: Sprout,
+  },
+  {
+    role: "buyer",
+    title: "Demo Buyer",
+    label: "Buyer",
+    icon: ShoppingBasket,
+  },
+];
+
+/**
  * Sign-in form: inline validation, real email/password authentication
  * against the existing backend (Better Auth → JWT exchange), loading
  * state on submit and role-based redirect afterwards. The Google button
  * uses the GIS ID-token flow (see google-button.tsx) and is honest when
- * NEXT_PUBLIC_GOOGLE_CLIENT_ID is not configured.
+ * NEXT_PUBLIC_GOOGLE_CLIENT_ID is not configured. The demo buttons call
+ * POST /auth/demo-login on the backend (env-only credentials).
  */
 export function LoginForm({ redirect }: LoginFormProps) {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, loginWithDemo } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [touched, setTouched] = useState<Partial<Record<keyof Errors, boolean>>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [demoLoading, setDemoLoading] = useState<DemoRole | null>(null);
+
+  const busy = submitting || demoLoading !== null;
 
   function show(field: keyof Errors) {
     return touched[field] ? errors[field] : undefined;
@@ -79,6 +114,25 @@ export function LoginForm({ redirect }: LoginFormProps) {
       toast.error(message);
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleDemoLogin(role: DemoRole, label: string) {
+    if (busy) return;
+    setDemoLoading(role);
+    try {
+      const user = await loginWithDemo(role);
+      toast.success(`Signed in as Demo ${label} — welcome, ${user.name}!`);
+      router.push(redirect ?? dashboardPathFor(user));
+      router.refresh();
+    } catch (err) {
+      const message =
+        err instanceof AuthError
+          ? err.message
+          : "Demo sign-in failed. Please try again.";
+      toast.error(message);
+    } finally {
+      setDemoLoading(null);
     }
   }
 
@@ -188,11 +242,56 @@ export function LoginForm({ redirect }: LoginFormProps) {
           variant="primary"
           size="lg"
           className="w-full"
-          disabled={submitting}
+          disabled={busy}
         >
           {submitting ? "Signing in…" : "Sign in"}
         </Button>
       </form>
+
+      {/* One-click demo logins — credentials live only in backend env vars */}
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-3" aria-hidden>
+          <span className="h-px grow bg-border" />
+          <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            or try a demo account
+          </span>
+          <span className="h-px grow bg-border" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {DEMO_ACCOUNTS.map((item) => {
+            const Icon = item.icon;
+            const isDemoBusy = demoLoading === item.role;
+            return (
+              <button
+                key={item.role}
+                type="button"
+                onClick={() => handleDemoLogin(item.role, item.label)}
+                disabled={busy}
+                aria-label={`Sign in as ${item.title}`}
+                aria-busy={isDemoBusy}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 text-xs font-semibold text-heading transition-colors hover:border-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 sm:flex-col sm:gap-1.5"
+              >
+                {isDemoBusy ? (
+                  <Loader2
+                    className="size-4 text-primary-ink motion-safe:animate-spin"
+                    aria-hidden
+                  />
+                ) : (
+                  <Icon className="size-4 text-primary-ink" aria-hidden />
+                )}
+                <span className="whitespace-nowrap">
+                  {isDemoBusy ? "Signing in…" : item.title}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-center text-xs text-muted-foreground">
+          Instant access — demo credentials are verified on the server.
+        </p>
+      </div>
 
       <p className="text-center text-sm text-muted-foreground">
         New to KrishiHaat?{" "}

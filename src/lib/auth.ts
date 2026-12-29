@@ -158,6 +158,65 @@ export async function login(
   return exchange.user;
 }
 
+/* --------------------------- demo login ------------------------------ */
+
+export type DemoRole = "admin" | "operator" | "buyer";
+
+interface DemoLoginResponse {
+  success: boolean;
+  token: string;
+  sessionToken: string;
+  user: User;
+}
+
+/**
+ * One-click demo sign-in.
+ *
+ * The browser sends ONLY the role key ("admin" | "operator" | "buyer") —
+ * never an email or password. The backend reads the demo credentials from
+ * its own environment variables, verifies them through Better Auth and
+ * returns our JWT plus the Better Auth session token. Storing both via
+ * writeStoredAuth means boot-time refresh (restoreSession) and sign-out
+ * (logout) behave identically to normal email/password sign-in.
+ */
+export async function loginWithDemo(role: DemoRole): Promise<User> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/demo-login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new AuthError("Could not reach the server. Please try again.");
+  }
+
+  const payload = (await response.json().catch(() => null)) as
+    | (DemoLoginResponse & { message?: string })
+    | null;
+
+  if (
+    !response.ok ||
+    !payload?.token ||
+    !payload?.sessionToken ||
+    !payload?.user
+  ) {
+    throw new AuthError(
+      payload?.message ?? `Demo sign-in failed (status ${response.status})`,
+      response.status
+    );
+  }
+
+  writeStoredAuth({
+    token: payload.token,
+    sessionToken: payload.sessionToken,
+    user: payload.user,
+  });
+  return payload.user;
+}
+
 /**
  * Sign in with Google.
  *
