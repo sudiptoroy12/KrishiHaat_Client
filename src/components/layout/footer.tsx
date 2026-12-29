@@ -118,7 +118,7 @@ export function Footer() {
 
       <Container className="grid grid-cols-2 gap-10 py-12 md:grid-cols-6 md:py-16">
         <div className="col-span-2 flex flex-col gap-4 md:col-span-2">
-          <Logo />
+          <Logo size="footer" />
           <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
             Pre-order this season&apos;s harvest straight from verified farmer
             groups across Bangladesh — fresh produce, fair prices, no
