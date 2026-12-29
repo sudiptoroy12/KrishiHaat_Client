@@ -66,7 +66,7 @@ export function Hero({ featured }: HeroProps) {
 
   return (
     <section
-     className="relative overflow-hidden min-h-[680px] sm:min-h-[760px] lg:min-h-[850px] bg-secondary"
+     className="relative overflow-hidden min-h-[680px] sm:min-h-[760px] lg:min-h-[800px] bg-secondary"
       aria-label="Homepage hero section"
     >
       {/* ===== ORGANIC TEXTURE BACKGROUND LAYER ===== */}
