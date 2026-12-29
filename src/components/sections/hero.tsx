@@ -15,36 +15,6 @@ const TRUST_POINTS = [
   "Fresh after harvest",
 ] as const;
 
-/* ===== PREMIUM ESPRESSO + PISTACHIO THEME ===== */
-/* All colors derived from Tailwind theme tokens — no hardcoded hex values */
-const HERO = {
-  bg: "bg-secondary",           /* deep espresso base */
-  overlay: "bg-secondary/90",   /* dark overlay for readability */
-  surface: "bg-surface",        /* card/surface base */
-  border: "border-border",      /* input/border color */
-  primary: "text-primary",      /* pistachio main */
-  primaryInk: "text-primary-ink", /* pistachio on dark */
-  secondary: "text-secondary",  /* muted secondary */
-  accent: "text-accent",        /* secondary accent */
-  muted: "text-muted-foreground",
-  shadow: "shadow-secondary/10",
-};
-
-/* Animation timings — all respect prefers-reduced-motion */
-const ENTER_TRANSITION = {
-  duration: 0.6,
-  ease: [0.21, 0.65, 0.32, 0.9] as const,
-};
-
-const FLOAT_TRANSITION = {
-  duration: 6,
-  repeat: Infinity,
-  ease: "easeInOut" as const,
-};
-
-/* Spring constants for particle/orbit motion */
-const ORBIT_SPRING = { type: "spring", stiffness: 200, damping: 20 };
-
 /* Three hero image sources — all from existing local assets */
 const HERO_IMAGES = {
   main: "/images/beekeeping.png",
@@ -70,17 +40,12 @@ interface HeroProps {
   featured?: Batch | null;
 }
 
-/* ── Helper: build a motion-safe float value ────────────────────────────── */
-const makeFloatY = (reducedMotion: boolean) =>
-  reducedMotion ? 0 : [0, -8, 0];
-
-/* ── Helper: build transition object for floating card ───────────────────── */
-const makeFloatTransition = (reducedMotion: boolean) => ({
-  duration: 6,
+/** Shared marquee loop: linear tween (spring supports only 2 keyframes). */
+const marqueeTransition = {
+  duration: 26,
   repeat: Infinity,
-  ease: "easeInOut" as const,
-  delay: reducedMotion ? 0 : 0.8,
-});
+  ease: "linear" as const,
+};
 
 export function Hero({ featured }: HeroProps) {
   const reducedMotion = useReducedMotion() || false;
@@ -254,28 +219,38 @@ export function Hero({ featured }: HeroProps) {
               className="absolute bottom-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 size-32 sm:size-40 blur-xl opacity-80 blur-[10px]"
             />
 
-            {/* ── Animated circular brand marquee (central) ── */}
+            {/* ── Animated brand marquee pill (central, seamless linear loop) ── */}
             <AnimatePresence>
               {marqueeItems.length > 0 && (
                 <motion.div
                   key="brand-marquee"
-                  className="absolute top-6 left-1/2 -translate-x-1/2 flex items-center gap-3 rounded-full bg-surface/80 p-3 border border-border/20 backdrop-blur"
+                  initial={reducedMotion ? false : { opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, ease: "easeOut" }}
+                  className="absolute top-6 left-1/2 w-max max-w-[85%] -translate-x-1/2 overflow-hidden rounded-full bg-surface/80 px-4 py-2.5 border border-border/20 backdrop-blur"
                 >
-                  {marqueeItems.map((item, i) => (
-                    <motion.span
-                      key={i}
-                      className="text-[10px] font-bold uppercase tracking-wider"
-                      animate={{ x: [0, -20, -40] }}
-                      transition={{
-                        type: "spring",
-                        duration: 25,
-                        repeat: Infinity,
-                        delay: i * 8,
-                      }}
-                    >
-                      {item.label}
-                    </motion.span>
-                  ))}
+                  <motion.div
+                    className="flex w-max items-center"
+                    animate={reducedMotion ? undefined : { x: ["0%", "-50%"] }}
+                    transition={marqueeTransition}
+                  >
+                    {[0, 1].map((copy) => (
+                      <div
+                        key={copy}
+                        className="flex shrink-0 items-center gap-6 pr-6"
+                        aria-hidden={copy === 1 ? true : undefined}
+                      >
+                        {marqueeItems.map((item, i) => (
+                          <span
+                            key={`${copy}-${i}`}
+                            className="text-[10px] font-bold uppercase tracking-wider text-heading"
+                          >
+                            {item.label}
+                          </span>
+                        ))}
+                      </div>
+                    ))}
+                  </motion.div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -332,27 +307,32 @@ export function Hero({ featured }: HeroProps) {
               </motion.div>
             )}
 
-            {/* ── "New harvest arriving" scroll strip (desktop only) ── */}
+            {/* ── Batch ticker strip (desktop only, seamless linear loop) ── */}
             {featured && (
-              <motion.div
-                className="hidden sm:block mt-2 flex items-center gap-x-6 gap-y-1 overflow-x-auto scrollbar-hide pt-1 pb-1 rounded-lg bg-surface/50 px-3"
-                animate={reducedMotion ? false : { x: [0, -20, -40] }}
-                transition={{
-                  type: "spring",
-                  duration: 30,
-                  repeat: Infinity,
-                  delay: 0,
-                }}
-              >
-                {marqueeItems.map((item, i) => (
-                  <motion.span
-                    key={i}
-                    className="text-[10px] font-medium uppercase whitespace-nowrap"
-                  >
-                    {item.label}
-                  </motion.span>
-                ))}
-              </motion.div>
+              <div className="mt-2 hidden overflow-hidden rounded-lg bg-surface/50 px-3 py-1.5 sm:block">
+                <motion.div
+                  className="flex w-max items-center"
+                  animate={reducedMotion ? undefined : { x: ["0%", "-50%"] }}
+                  transition={marqueeTransition}
+                >
+                  {[0, 1].map((copy) => (
+                    <div
+                      key={copy}
+                      className="flex shrink-0 items-center gap-6 pr-6"
+                      aria-hidden={copy === 1 ? true : undefined}
+                    >
+                      {marqueeItems.map((item, i) => (
+                        <span
+                          key={`${copy}-${i}`}
+                          className="text-[10px] font-medium uppercase whitespace-nowrap text-heading"
+                        >
+                          {item.label}
+                        </span>
+                      ))}
+                    </div>
+                  ))}
+                </motion.div>
+              </div>
             )}
           </motion.div>
         </div>

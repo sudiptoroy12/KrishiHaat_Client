@@ -1,12 +1,22 @@
 
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Plus, Pencil, Trash2, Leaf, X, LoaderCircle } from "lucide-react";
+import {
+  Search,
+  Plus,
+  Pencil,
+  Trash2,
+  Leaf,
+  Upload,
+  X,
+  LoaderCircle,
+} from "lucide-react";
 
 import { api } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
+import { uploadImage, UploadError } from "@/lib/upload";
 import type { Crop, CropCategory } from "@/types";
 import { useProtectedFetch } from "@/components/dashboard/use-protected-fetch";
 import { Container } from "@/components/ui/container";
@@ -34,6 +44,20 @@ const EMPTY_FORM: CropFormValues = {
   description: "",
 };
 
+/** Crop images: JPG, JPEG, PNG or WebP up to 5 MB (subset of server rules). */
+const MAX_CROP_IMAGE_BYTES = 5 * 1024 * 1024;
+const CROP_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+const CROP_IMAGE_ACCEPT = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+
+function assertCropImageFile(file: File): void {
+  if (!(CROP_IMAGE_TYPES as readonly string[]).includes(file.type)) {
+    throw new UploadError("Choose a JPG, JPEG, PNG or WebP image.");
+  }
+  if (file.size > MAX_CROP_IMAGE_BYTES) {
+    throw new UploadError("Image must be 5 MB or smaller.");
+  }
+}
+
 export default function AdminCropsPage() {
   const fetchCrops = useCallback(
     () => api.get<CropsResponse>("/crops"),
@@ -51,6 +75,12 @@ export default function AdminCropsPage() {
   const [editingCrop, setEditingCrop] = useState<Crop | null>(null);
   const [form, setForm] = useState<CropFormValues>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState("");
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Monotonic token so a stale upload response can never overwrite newer state.
+  const uploadRequestRef = useRef(0);
 
   const [deleteTarget, setDeleteTarget] = useState<Crop | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -76,9 +106,18 @@ export default function AdminCropsPage() {
     });
   }, [crops, search, categoryFilter, statusFilter]);
 
+  function resetImageUi() {
+    uploadRequestRef.current += 1;
+    setUploadingImage(false);
+    setImageError("");
+    setPreviewFailed(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
   function openCreateModal() {
     setEditingCrop(null);
     setForm(EMPTY_FORM);
+    resetImageUi();
     setModalOpen(true);
   }
 
@@ -91,11 +130,13 @@ export default function AdminCropsPage() {
       season: crop.season ?? "",
       description: crop.description ?? "",
     });
+    resetImageUi();
     setModalOpen(true);
   }
 
   function closeModal() {
-    if (saving) return;
+    if (saving || uploadingImage) return;
+    resetImageUi();
     setModalOpen(false);
     setEditingCrop(null);
     setForm(EMPTY_FORM);
@@ -108,8 +149,72 @@ export default function AdminCropsPage() {
     setForm((previous) => ({ ...previous, [field]: value }));
   }
 
+  async function handleImageFileChange(
+    event: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const input = event.currentTarget;
+    const file = input.files?.[0] ?? null;
+    // Allow re-picking the exact same file after validation or replace.
+    input.value = "";
+    if (!file || uploadingImage || saving) return;
+
+    try {
+      assertCropImageFile(file);
+    } catch (err) {
+      const message =
+        err instanceof UploadError
+          ? err.message
+          : "That file can't be used as a crop image.";
+      setImageError(message);
+      toast.error(message);
+      return;
+    }
+
+    const requestId = ++uploadRequestRef.current;
+    setUploadingImage(true);
+    setImageError("");
+    setPreviewFailed(false);
+
+    try {
+      // Uploads via POST /api/uploads/image (ImgBB key stays on the server).
+      const url = await uploadImage(file);
+      if (requestId !== uploadRequestRef.current) return;
+      updateField("image", url);
+      toast.success("Image uploaded to ImgBB.");
+    } catch (err) {
+      if (requestId !== uploadRequestRef.current) return;
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : "Image upload failed. Please try again.";
+      setImageError(message);
+      toast.error(message);
+    } finally {
+      if (requestId === uploadRequestRef.current) {
+        setUploadingImage(false);
+      }
+    }
+  }
+
+  function handleRemoveImage() {
+    if (uploadingImage || saving) return;
+    uploadRequestRef.current += 1;
+    updateField("image", "");
+    setImageError("");
+    setPreviewFailed(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    toast.success("Crop image removed.");
+  }
+
+  function handleManualImageChange(value: string) {
+    updateField("image", value);
+    setImageError("");
+    setPreviewFailed(false);
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving || uploadingImage) return;
 
     if (form.name.trim().length < 2) {
       toast.error("Crop name must contain at least 2 characters.");
@@ -135,6 +240,7 @@ export default function AdminCropsPage() {
         toast.success("Crop created successfully.");
       }
 
+      resetImageUi();
       setModalOpen(false);
       setEditingCrop(null);
       setForm(EMPTY_FORM);
@@ -411,9 +517,9 @@ export default function AdminCropsPage() {
               <button
                 type="button"
                 onClick={closeModal}
-                disabled={saving}
+                disabled={saving || uploadingImage}
                 aria-label="Close modal"
-                className="rounded-lg p-2 text-muted-foreground transition hover:bg-background hover:text-heading"
+                className="rounded-lg p-2 text-muted-foreground transition hover:bg-background hover:text-heading disabled:opacity-50"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -469,11 +575,104 @@ export default function AdminCropsPage() {
               </div>
 
               <div>
+                <span className="mb-2 block text-sm font-medium text-heading">
+                  Crop Image
+                </span>
+
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                  {/* Live preview (ImgBB URL, pasted URL, or placeholder) */}
+                  <div className="relative flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
+                    {uploadingImage ? (
+                      <div
+                        className="flex flex-col items-center gap-1.5"
+                        role="status"
+                        aria-live="polite"
+                      >
+                        <LoaderCircle className="h-6 w-6 animate-spin text-primary" />
+                        <span className="text-[11px] font-medium text-heading">
+                          Uploading…
+                        </span>
+                      </div>
+                    ) : form.image.trim() && !previewFailed ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- remote ImgBB / pasted preview URLs
+                      <img
+                        src={form.image.trim()}
+                        alt={
+                          form.name.trim()
+                            ? `${form.name.trim()} preview`
+                            : "Crop image preview"
+                        }
+                        onError={() => setPreviewFailed(true)}
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <Leaf
+                        className="h-8 w-8 text-muted-foreground"
+                        aria-hidden
+                      />
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <input
+                      ref={fileInputRef}
+                      id="crop-image-file"
+                      type="file"
+                      accept={CROP_IMAGE_ACCEPT}
+                      onChange={handleImageFileChange}
+                      disabled={saving || uploadingImage}
+                      className="sr-only"
+                      aria-label="Choose a crop image from your device"
+                    />
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={saving || uploadingImage}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        {uploadingImage
+                          ? "Uploading..."
+                          : form.image.trim()
+                            ? "Replace Image"
+                            : "Upload from Device"}
+                      </button>
+
+                      {form.image.trim() && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveImage}
+                          disabled={saving || uploadingImage}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3.5 py-2 text-xs font-semibold text-heading transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Remove
+                        </button>
+                      )}
+                    </div>
+
+                    <p
+                      id="crop-image-hint"
+                      className="text-xs text-muted-foreground"
+                    >
+                      JPG, JPEG, PNG or WebP — max 5 MB. Hosted on ImgBB.
+                    </p>
+                  </div>
+                </div>
+
+                {imageError && (
+                  <p role="alert" className="mt-2 text-xs font-medium text-danger">
+                    {imageError}
+                  </p>
+                )}
+
                 <label
                   htmlFor="crop-image"
-                  className="mb-2 block text-sm font-medium text-heading"
+                  className="mb-2 mt-4 block text-xs font-medium text-heading"
                 >
-                  Image URL
+                  Or paste an image URL
                 </label>
                 <input
                   id="crop-image"
@@ -481,10 +680,12 @@ export default function AdminCropsPage() {
                   maxLength={2000}
                   value={form.image}
                   onChange={(event) =>
-                    updateField("image", event.target.value)
+                    handleManualImageChange(event.target.value)
                   }
+                  disabled={saving || uploadingImage}
+                  aria-describedby="crop-image-hint"
                   placeholder="https://example.com/crop.jpg"
-                  className="w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-heading outline-none focus:border-primary"
+                  className="w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-heading outline-none transition focus:border-primary disabled:opacity-60"
                 />
               </div>
 
@@ -531,7 +732,7 @@ export default function AdminCropsPage() {
                 <button
                   type="button"
                   onClick={closeModal}
-                  disabled={saving}
+                  disabled={saving || uploadingImage}
                   className="rounded-lg border border-border px-5 py-2.5 text-sm font-semibold text-heading transition hover:bg-background disabled:opacity-50"
                 >
                   Cancel
@@ -539,7 +740,7 @@ export default function AdminCropsPage() {
 
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || uploadingImage}
                   className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
                 >
                   {saving && (
